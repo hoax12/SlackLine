@@ -34,12 +34,14 @@ class Pipeline:
         telemetry_dir: Optional[str] = None,
         fetch_weather: bool = False,    # scenario runs stay fully offline
         events_dataset=None,            # dated events artifact (loader result)
+        candidate_source=None,          # request -> (candidates, notices); default Scout
     ):
         self.index = index
         self.provider = provider
         self.telemetry_dir = telemetry_dir
         self.fetch_weather = fetch_weather
         self.events_dataset = events_dataset
+        self.candidate_source = candidate_source or places.fetch_candidates
         self.cache = TTLCache()
 
     # ------------------------------------------------------------------
@@ -113,6 +115,8 @@ class Pipeline:
             chunks.append(chunk)
             yield _ev("narration_delta", text=chunk)
         record.narration_violations = violations
+        if self.provider is not None:
+            record.models["narrator"] = getattr(self.provider, "last_model", None)
         narrator_ms = _ms_since(t0)
         tokens = getattr(self.provider, "last_usage", None)
         record.add_stage(
@@ -159,7 +163,7 @@ class Pipeline:
         # --- Scout ------------------------------------------------------
         yield _ev("stage_started", stage="scout", iteration=0)
         t0 = time.perf_counter()
-        candidates, notices = places.fetch_candidates(request)
+        candidates, notices = self.candidate_source(request)
         weather = None
         if self.fetch_weather:
             weather, weather_notices = _try_weather(request)
@@ -304,6 +308,8 @@ class Pipeline:
             "selector", iteration, ms,
             tokens_in=result.tokens_in, tokens_out=result.tokens_out,
         )
+        if result.model:
+            record.models["selector"] = result.model
         state = state.model_copy(update={"selector": result})
         events.append(
             _ev(

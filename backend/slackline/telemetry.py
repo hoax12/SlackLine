@@ -47,6 +47,7 @@ class RunRecord:
     legs_no_service: int = 0
     status: dict[str, str] = field(default_factory=dict)  # feasibility/data_verification/outcome
     narration_violations: list[str] = field(default_factory=list)
+    models: dict[str, Optional[str]] = field(default_factory=dict)  # served model per stage
     findings: list[dict] = field(default_factory=list)  # accumulated, all iterations
     errors: list[str] = field(default_factory=list)
     degraded_sources: list[str] = field(default_factory=list)
@@ -89,6 +90,7 @@ class RunRecord:
             "legs_no_service": self.legs_no_service,
             "status": self.status,
             "narration_violations": self.narration_violations,
+            "models": self.models,
             "findings": self.findings,
             "errors": self.errors,
             "degraded_sources": self.degraded_sources,

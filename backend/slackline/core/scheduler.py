@@ -288,6 +288,18 @@ def build_itinerary(
             ]
             if not evictable:
                 break
+            # Evicting only helps if some unplaced meal could be afforded
+            # even with every non-food stop gone; otherwise it empties the
+            # day for a meal that can never be bought.
+            food_cost = _placed_cost([r for r in order if r not in evictable])
+            if cost_cap is not None and not any(
+                c.is_food and c.id not in placed_ids and (
+                    c.price_usd is None
+                    or food_cost + c.price_usd + constants.TRANSIT_ALLOWANCE_USD <= cost_cap
+                )
+                for c in ordered
+            ):
+                break
             victim = max(
                 evictable, key=lambda ref: (rank_of.get(ref, 10_000), ref)
             )

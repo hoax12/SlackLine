@@ -247,3 +247,22 @@ def test_consistent_model_narration_passes(index):
     violations: list[str] = []
     out = "".join(narrator.narrate(_state(index, ok), FakeProvider("Show at 20:00. Enjoy."), violations))
     assert violations == [] and out == "Show at 20:00. Enjoy."
+
+
+def test_unaffordable_meal_does_not_evict_everything():
+    """Regression: a $15 budget (transit allowance only) makes every meal
+    unaffordable; the meal-window pass used to evict every free venue."""
+    req = PlanRequest(service_date=SATURDAY, origin=MONTGOMERY, day_start_min=600,
+                      day_end_min=20 * 60, budget_usd=15.0)
+    park = Candidate(id="park", name="Park", category="park", location=MONTGOMERY,
+                     duration_min=60, price_usd=0.0,
+                     open_windows=(OpenWindow(start_min=600, end_min=1200),))
+    meal = Candidate(id="meal", name="Meal", category="food", is_food=True,
+                     location=MONTGOMERY, duration_min=45, price_usd=12.0,
+                     open_windows=(OpenWindow(start_min=600, end_min=1200),))
+    itin = scheduler.build_itinerary(
+        req, (park, meal), None,
+        (MaxTotalCost(amount_usd=15.0), RequireMealWindow(start_min=660, end_min=1200)),
+        None,
+    )
+    assert [i.ref_id for i in itin.items if i.kind == "candidate"] == ["park"]

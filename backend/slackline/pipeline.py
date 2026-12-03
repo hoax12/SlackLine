@@ -285,7 +285,8 @@ class Pipeline:
                 leg_resolver=resolve,
             )
             last = auditor.audit(request, itinerary, by_id, iteration)
-            if not auditor.has_failures(last):
+            placed_meal = any(i.kind == "candidate" for i in itinerary.items)
+            if placed_meal and not auditor.has_failures(last):
                 return itinerary, last, "anchors_with_meals"
             if all(w in constraints for w in _meal_windows(last)):
                 break  # no new gap to target; more passes cannot help

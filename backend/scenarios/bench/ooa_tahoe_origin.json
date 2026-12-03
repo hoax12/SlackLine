@@ -1,0 +1,37 @@
+{
+  "id": "ooa_tahoe_origin",
+  "category": "out_of_area",
+  "description": "Visitor driving in from Tahoe for an SF meeting 15:00-17:00.",
+  "request": {
+    "persona": "out_of_area",
+    "service_date": "2026-11-20",
+    "origin": {
+      "lat": 39.0968,
+      "lon": -120.0324
+    },
+    "origin_label": "Lake Tahoe",
+    "day_start_min": 480,
+    "day_end_min": 1410,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "meeting",
+        "title": "Meeting, SoMa",
+        "location": {
+          "lat": 37.7785,
+          "lon": -122.3985
+        },
+        "start_min": 900,
+        "end_min": 1020,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 7,
+    "fx-asianart": 5
+  }
+}

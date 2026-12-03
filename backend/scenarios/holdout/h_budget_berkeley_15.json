@@ -1,0 +1,28 @@
+{
+  "id": "h_budget_berkeley_15",
+  "category": "tight_budget",
+  "description": "Berkeley local with $15: free venues only.",
+  "request": {
+    "persona": "tight_budget",
+    "service_date": "2026-09-20",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 540,
+    "day_end_min": 1140,
+    "interests": [
+      "park",
+      "museum"
+    ],
+    "budget_usd": 15.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-tilden": 8,
+    "fx-uc-campanile": 4,
+    "fx-bampfa": 7,
+    "fx-cheeseboard": 5
+  }
+}

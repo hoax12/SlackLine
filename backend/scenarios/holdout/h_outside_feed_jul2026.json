@@ -1,0 +1,37 @@
+{
+  "id": "h_outside_feed_jul2026",
+  "category": "outside_feed",
+  "description": "Berkeley day on 2026-07-20, before the BART feed starts.",
+  "request": {
+    "persona": "outside_feed",
+    "service_date": "2026-07-20",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 540,
+    "day_end_min": 1260,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "talk",
+        "title": "Talk, Salesforce Tower",
+        "location": {
+          "lat": 37.7897,
+          "lon": -122.3972
+        },
+        "start_min": 840,
+        "end_min": 900,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 7,
+    "fx-bampfa": 6
+  }
+}

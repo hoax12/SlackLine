@@ -1,0 +1,45 @@
+{
+  "id": "hack_stanford_from_sf",
+  "category": "hackathon",
+  "description": "SF resident at a Stanford hackathon Saturday 10:00-22:00; Caltrain home.",
+  "request": {
+    "persona": "hackathon",
+    "service_date": "2026-10-24",
+    "origin": {
+      "lat": 37.7767,
+      "lon": -122.4233
+    },
+    "origin_label": "Hayes Valley",
+    "day_start_min": 480,
+    "day_end_min": 1500,
+    "interests": [
+      "park"
+    ],
+    "budget_usd": 30.0,
+    "anchors": [
+      {
+        "id": "hack",
+        "title": "Hackathon, Stanford",
+        "location": {
+          "lat": 37.4275,
+          "lon": -122.1697
+        },
+        "start_min": 600,
+        "end_min": 1320,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-dolores": 3,
+    "fx-ggpark": 3
+  },
+  "expected": {
+    "anchors_feasible": true,
+    "binding": "first ride home: Local Weekend trip 663: Palo Alto Station 22:58 -> San Francisco Caltrain Station 23:50",
+    "last_ride_of_day": "Local Weekend trip 665: Palo Alto Station 23:58 -> San Francisco Caltrain Station 24:50 (GTFS >24h, after midnight)",
+    "query": "CT: ['Palo Alto Station', 'Stanford Station'] -> ['San Francisco Caltrain Station'] on 2026-10-24; board after 22:35 (22:00 end + 30 walk + 5); arrive station by 24:18 (GTFS >24h, after midnight) (day end minus walk home)",
+    "source": "published GTFS feed data/raw/CT.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

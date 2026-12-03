@@ -1,0 +1,46 @@
+{
+  "id": "late_fox_oakland_to_sf",
+  "category": "late_return",
+  "description": "SF resident at a Fox Theater (Oakland) show Friday 21:00-00:15; last BART to SF follows.",
+  "request": {
+    "persona": "late_return",
+    "service_date": "2026-10-30",
+    "origin": {
+      "lat": 37.788,
+      "lon": -122.4075
+    },
+    "origin_label": "Union Square",
+    "day_start_min": 720,
+    "day_end_min": 1590,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "show",
+        "title": "Show, Fox Theater Oakland",
+        "location": {
+          "lat": 37.8081,
+          "lon": -122.27
+        },
+        "start_min": 1260,
+        "end_min": 1455,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 6,
+    "fx-bampfa": 6,
+    "fx-asianart": 5
+  },
+  "expected": {
+    "anchors_feasible": true,
+    "binding": "first ride home: Yellow-S trip 1965219: 12th Street / Oakland City Center 24:29 (GTFS >24h, after midnight) -> Montgomery Street 24:41 (GTFS >24h, after midnight)",
+    "last_ride_of_day": "Yellow-S trip 1965220: 12th Street / Oakland City Center 24:58 (GTFS >24h, after midnight) -> Montgomery Street 25:11 (GTFS >24h, after midnight)",
+    "query": "BA: ['19th Street', '12th Street'] -> ['Powell', 'Montgomery'] on 2026-10-30; board after 24:23 (GTFS >24h, after midnight) (00:15 end + 3 walk + 5); arrive station by 26:25 (GTFS >24h, after midnight) (day end minus walk home)",
+    "source": "published GTFS feed data/raw/BA.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

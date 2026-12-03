@@ -1,0 +1,46 @@
+{
+  "id": "late_mission_to_berkeley_0100",
+  "category": "late_return",
+  "description": "Berkeley resident at a Mission party Saturday 21:00-01:00; last BART to Berkeley leaves earlier.",
+  "request": {
+    "persona": "late_return",
+    "service_date": "2026-10-10",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 840,
+    "day_end_min": 1620,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 40.0,
+    "anchors": [
+      {
+        "id": "party",
+        "title": "Party, Mission District",
+        "location": {
+          "lat": 37.7599,
+          "lon": -122.4148
+        },
+        "start_min": 1260,
+        "end_min": 1500,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-mission-taqueria": 6,
+    "fx-tartine": 6,
+    "fx-cheeseboard": 4
+  },
+  "expected": {
+    "anchors_feasible": false,
+    "binding": "no ride after the anchor ends",
+    "last_ride_of_day": "Yellow-N trip 1968487: 16th Street / Mission 24:15 (GTFS >24h, after midnight) -> 12th Street / Oakland City Center 24:34 (GTFS >24h, after midnight); Orange-N trip 1968545: 12th Street / Oakland City Center 24:43 (GTFS >24h, after midnight) -> Downtown Berkeley 24:57 (GTFS >24h, after midnight)",
+    "query": "BA: ['16th Street', '24th Street'] -> ['Downtown Berkeley'] on 2026-10-10; board after 25:15 (GTFS >24h, after midnight) (01:00 end + 10 walk + 5); arrive station by 26:58 (GTFS >24h, after midnight) (day end minus walk home)",
+    "source": "published GTFS feed data/raw/BA.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

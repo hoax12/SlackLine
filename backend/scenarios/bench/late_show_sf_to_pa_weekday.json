@@ -1,0 +1,38 @@
+{
+  "id": "late_show_sf_to_pa_weekday",
+  "category": "late_return",
+  "description": "Palo Alto resident at a Civic Center show Wednesday 20:00-23:40; Caltrain home.",
+  "request": {
+    "persona": "late_return",
+    "service_date": "2026-11-11",
+    "origin": {
+      "lat": 37.4443,
+      "lon": -122.1607
+    },
+    "origin_label": "Palo Alto",
+    "day_start_min": 840,
+    "day_end_min": 1560,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "show",
+        "title": "Show, Civic Center",
+        "location": {
+          "lat": 37.7793,
+          "lon": -122.4193
+        },
+        "start_min": 1200,
+        "end_min": 1420,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-asianart": 6,
+    "fx-sfmoma": 6,
+    "fx-cantor": 5
+  }
+}

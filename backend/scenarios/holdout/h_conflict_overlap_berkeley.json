@@ -1,0 +1,48 @@
+{
+  "id": "h_conflict_overlap_berkeley",
+  "category": "conflict",
+  "description": "Berkeley seminar 14:00-15:30 overlaps an SF meeting 15:00-16:00.",
+  "request": {
+    "persona": "conflict",
+    "service_date": "2026-11-10",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 480,
+    "day_end_min": 1320,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "seminar",
+        "title": "Seminar, UC Berkeley",
+        "location": {
+          "lat": 37.8719,
+          "lon": -122.2585
+        },
+        "start_min": 840,
+        "end_min": 930,
+        "notes": ""
+      },
+      {
+        "id": "sf",
+        "title": "Meeting, Montgomery St",
+        "location": {
+          "lat": 37.788,
+          "lon": -122.4075
+        },
+        "start_min": 900,
+        "end_min": 960,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-bampfa": 6,
+    "fx-sfmoma": 6
+  }
+}

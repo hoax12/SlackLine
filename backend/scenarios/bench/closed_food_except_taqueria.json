@@ -1,0 +1,41 @@
+{
+  "id": "closed_food_except_taqueria",
+  "category": "closed_venue",
+  "description": "Long SF day; every SF eatery but the taqueria is closed.",
+  "request": {
+    "persona": "closed_venue",
+    "service_date": "2026-10-12",
+    "origin": {
+      "lat": 37.788,
+      "lon": -122.4075
+    },
+    "origin_label": "Union Square",
+    "day_start_min": 540,
+    "day_end_min": 1290,
+    "interests": [
+      "museum",
+      "food"
+    ],
+    "budget_usd": 90.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-deyoung": 8,
+    "fx-asianart": 7,
+    "fx-calacademy": 8,
+    "fx-exploratorium": 7,
+    "fx-mission-taqueria": 6
+  },
+  "venue_overrides": {
+    "fx-ferrybldg": {
+      "open": []
+    },
+    "fx-tartine": {
+      "open": []
+    },
+    "fx-ramen-soma": {
+      "open": []
+    }
+  }
+}

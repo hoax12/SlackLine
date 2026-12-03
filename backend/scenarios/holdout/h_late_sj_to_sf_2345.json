@@ -1,0 +1,36 @@
+{
+  "id": "h_late_sj_to_sf_2345",
+  "category": "late_return",
+  "description": "SF resident at a San Jose event Friday 19:00-23:45; last northbound Caltrain leaves San Jose earlier.",
+  "request": {
+    "persona": "late_return",
+    "service_date": "2026-10-23",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa",
+    "day_start_min": 720,
+    "day_end_min": 1620,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 40.0,
+    "anchors": [
+      {
+        "id": "event",
+        "title": "Event, San Jose",
+        "location": {
+          "lat": 37.3292,
+          "lon": -121.889
+        },
+        "start_min": 1140,
+        "end_min": 1425,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-ramen-soma": 5
+  }
+}

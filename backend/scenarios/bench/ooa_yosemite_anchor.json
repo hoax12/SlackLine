@@ -1,0 +1,36 @@
+{
+  "id": "ooa_yosemite_anchor",
+  "category": "out_of_area",
+  "description": "SF origin, Yosemite ranger talk 12:00-14:00.",
+  "request": {
+    "persona": "out_of_area",
+    "service_date": "2026-09-27",
+    "origin": {
+      "lat": 37.788,
+      "lon": -122.4075
+    },
+    "origin_label": "Union Square",
+    "day_start_min": 300,
+    "day_end_min": 1439,
+    "interests": [
+      "park"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "talk",
+        "title": "Ranger talk, Yosemite Valley",
+        "location": {
+          "lat": 37.7456,
+          "lon": -119.5936
+        },
+        "start_min": 720,
+        "end_min": 840,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-ggpark": 3
+  }
+}

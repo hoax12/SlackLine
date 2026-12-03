@@ -1,0 +1,43 @@
+{
+  "id": "int_google_mv",
+  "category": "interview",
+  "description": "SoMa visitor, Google Mountain View interview 11:00-15:00 Thursday; likes parks.",
+  "request": {
+    "persona": "interview",
+    "service_date": "2026-10-08",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa hotel",
+    "day_start_min": 480,
+    "day_end_min": 1350,
+    "interests": [
+      "park",
+      "food"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "google",
+        "title": "Interview, Mountain View",
+        "location": {
+          "lat": 37.422,
+          "lon": -122.0841
+        },
+        "start_min": 660,
+        "end_min": 900,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-shoreline": 7,
+    "fx-stanford-dish": 6,
+    "fx-pa-creamery": 5,
+    "fx-yerba": 3,
+    "fx-dolores": 5,
+    "fx-mission-taqueria": 5,
+    "fx-ramen-soma": 4
+  }
+}

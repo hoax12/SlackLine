@@ -1,0 +1,34 @@
+{
+  "id": "h_dayout_walnut_creek",
+  "category": "day_out",
+  "description": "Walnut Creek resident, Saturday in SF, home by 23:00.",
+  "request": {
+    "persona": "day_out",
+    "service_date": "2026-12-05",
+    "origin": {
+      "lat": 37.9055,
+      "lon": -122.0675
+    },
+    "origin_label": "Walnut Creek",
+    "day_start_min": 540,
+    "day_end_min": 1380,
+    "interests": [
+      "museum",
+      "park",
+      "food"
+    ],
+    "budget_usd": 90.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-deyoung": 8,
+    "fx-asianart": 7,
+    "fx-calacademy": 8,
+    "fx-exploratorium": 7,
+    "fx-ggpark": 6,
+    "fx-crissy": 6,
+    "fx-ferrybldg": 6,
+    "fx-tartine": 5
+  }
+}

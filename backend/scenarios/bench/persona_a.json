@@ -1,0 +1,59 @@
+{
+  "id": "persona_a",
+  "category": "persona",
+  "description": "Persona A: SF visitor staying in Hayes Valley. Museum-and-park day on an $85 budget, hard dinner meetup in Palo Alto 19:00-21:00, back by 23:45. The initial plan packs pricey museums and blows the budget, so the first audit fails and the repair loop re-ranks under a max_total_cost constraint - the core demo.",
+  "request": {
+    "persona": "persona_a",
+    "service_date": "2026-08-12",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa hotel",
+    "day_start_min": 540,
+    "day_end_min": 1425,
+    "interests": [
+      "museum",
+      "park"
+    ],
+    "budget_usd": 85.0,
+    "anchors": [
+      {
+        "id": "dinner-meetup",
+        "title": "Dinner meetup with college friends",
+        "location": {
+          "lat": 37.4429,
+          "lon": -122.1614
+        },
+        "start_min": 1140,
+        "end_min": 1260,
+        "notes": "University Ave, Palo Alto. Cannot move."
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-deyoung": 8,
+    "fx-asianart": 6,
+    "fx-calacademy": 7,
+    "fx-exploratorium": 6,
+    "fx-ggpark": 7,
+    "fx-crissy": 6,
+    "fx-dolores": 5,
+    "fx-yerba": 3,
+    "fx-mission-taqueria": 4,
+    "fx-ramen-soma": 3,
+    "fx-tartine": 4,
+    "fx-ferrybldg": 4,
+    "fx-cantor": 6,
+    "fx-stanford-dish": 4
+  },
+  "expected": {
+    "anchors_feasible": true,
+    "binding": "first ride home: Local Weekday trip 165: Palo Alto Station 21:25 -> San Francisco Caltrain Station 22:16",
+    "last_ride_of_day": "Local Weekday trip 173: Palo Alto Station 23:57 -> San Francisco Caltrain Station 24:48 (GTFS >24h, after midnight)",
+    "query": "CT: ['Palo Alto Station'] -> ['San Francisco Caltrain Station'] on 2026-08-12; board after 21:10 (21:00 dinner end + 5 walk + 5); arrive station by 23:39 (day end minus walk home)",
+    "source": "published GTFS feed data/raw/CT.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

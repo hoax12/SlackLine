@@ -1,0 +1,29 @@
+{
+  "id": "budget_berkeley_35",
+  "category": "tight_budget",
+  "description": "Berkeley local, $35, wants food and a museum.",
+  "request": {
+    "persona": "tight_budget",
+    "service_date": "2026-10-03",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 600,
+    "day_end_min": 1260,
+    "interests": [
+      "food",
+      "museum"
+    ],
+    "budget_usd": 35.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-bampfa": 8,
+    "fx-cheeseboard": 8,
+    "fx-uc-campanile": 5,
+    "fx-tilden": 5,
+    "fx-sfmoma": 6
+  }
+}

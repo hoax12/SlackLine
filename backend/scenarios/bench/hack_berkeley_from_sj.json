@@ -1,0 +1,36 @@
+{
+  "id": "hack_berkeley_from_sj",
+  "category": "hackathon",
+  "description": "San Jose student at a Berkeley hackathon Sunday 09:00-21:00 (Caltrain + BART; cross-agency transfer not modeled).",
+  "request": {
+    "persona": "hackathon",
+    "service_date": "2026-11-08",
+    "origin": {
+      "lat": 37.3297,
+      "lon": -121.9026
+    },
+    "origin_label": "San Jose Diridon",
+    "day_start_min": 360,
+    "day_end_min": 1500,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 40.0,
+    "anchors": [
+      {
+        "id": "hack",
+        "title": "Hackathon, UC Berkeley",
+        "location": {
+          "lat": 37.8719,
+          "lon": -122.2585
+        },
+        "start_min": 540,
+        "end_min": 1260,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-cheeseboard": 6
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "ooa_monterey_anchor",
+  "category": "out_of_area",
+  "description": "SF visitor with a Monterey aquarium booking 13:00-16:00 (outside the Bay Area; legs are estimates).",
+  "request": {
+    "persona": "out_of_area",
+    "service_date": "2026-10-11",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa",
+    "day_start_min": 420,
+    "day_end_min": 1380,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 80.0,
+    "anchors": [
+      {
+        "id": "aquarium",
+        "title": "Aquarium visit, Monterey",
+        "location": {
+          "lat": 36.6002,
+          "lon": -121.8947
+        },
+        "start_min": 780,
+        "end_min": 960,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-ferrybldg": 4,
+    "fx-ramen-soma": 4
+  }
+}

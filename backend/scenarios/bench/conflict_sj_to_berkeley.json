@@ -1,0 +1,48 @@
+{
+  "id": "conflict_sj_to_berkeley",
+  "category": "conflict",
+  "description": "San Jose meeting until 15:00, Berkeley talk at 15:45.",
+  "request": {
+    "persona": "conflict",
+    "service_date": "2026-11-05",
+    "origin": {
+      "lat": 37.3297,
+      "lon": -121.9026
+    },
+    "origin_label": "San Jose",
+    "day_start_min": 420,
+    "day_end_min": 1380,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "sj",
+        "title": "Meeting, San Jose",
+        "location": {
+          "lat": 37.3292,
+          "lon": -121.889
+        },
+        "start_min": 780,
+        "end_min": 900,
+        "notes": ""
+      },
+      {
+        "id": "talk",
+        "title": "Talk, UC Berkeley",
+        "location": {
+          "lat": 37.8719,
+          "lon": -122.2585
+        },
+        "start_min": 945,
+        "end_min": 1020,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-bampfa": 6,
+    "fx-cheeseboard": 5
+  }
+}

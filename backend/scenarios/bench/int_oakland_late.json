@@ -1,0 +1,41 @@
+{
+  "id": "int_oakland_late",
+  "category": "interview",
+  "description": "Palo Alto local, late-afternoon interview in downtown Oakland 16:00-18:00; home by 23:30.",
+  "request": {
+    "persona": "interview",
+    "service_date": "2026-10-21",
+    "origin": {
+      "lat": 37.4443,
+      "lon": -122.1607
+    },
+    "origin_label": "Palo Alto",
+    "day_start_min": 540,
+    "day_end_min": 1410,
+    "interests": [
+      "museum",
+      "food"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "oak-int",
+        "title": "Interview, downtown Oakland",
+        "location": {
+          "lat": 37.803,
+          "lon": -122.2716
+        },
+        "start_min": 960,
+        "end_min": 1080,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-cantor": 7,
+    "fx-bampfa": 6,
+    "fx-cheeseboard": 6,
+    "fx-pa-creamery": 5,
+    "fx-sfmoma": 6
+  }
+}

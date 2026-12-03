@@ -1,0 +1,60 @@
+{
+  "id": "conflict_three_cities",
+  "category": "conflict",
+  "description": "SF 09:00-10:00, Palo Alto 11:30-12:30, San Jose 14:00-15:00 by Caltrain.",
+  "request": {
+    "persona": "conflict",
+    "service_date": "2026-11-18",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa",
+    "day_start_min": 420,
+    "day_end_min": 1320,
+    "interests": [
+      "park"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "sf",
+        "title": "Standup, SoMa office",
+        "location": {
+          "lat": 37.7785,
+          "lon": -122.3985
+        },
+        "start_min": 540,
+        "end_min": 600,
+        "notes": ""
+      },
+      {
+        "id": "pa",
+        "title": "Customer meeting, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 690,
+        "end_min": 750,
+        "notes": ""
+      },
+      {
+        "id": "sj",
+        "title": "Partner meeting, San Jose",
+        "location": {
+          "lat": 37.3292,
+          "lon": -121.889
+        },
+        "start_min": 840,
+        "end_min": 900,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-shoreline": 5,
+    "fx-stanford-dish": 5,
+    "fx-dolores": 3
+  }
+}

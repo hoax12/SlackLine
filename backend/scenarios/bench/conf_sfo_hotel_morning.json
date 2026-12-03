@@ -1,0 +1,40 @@
+{
+  "id": "conf_sfo_hotel_morning",
+  "category": "conference",
+  "description": "Berkeley resident at an SFO airport-hotel workshop 08:00-12:00; afternoon free in SF.",
+  "request": {
+    "persona": "conference",
+    "service_date": "2026-12-01",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 360,
+    "day_end_min": 1260,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 55.0,
+    "anchors": [
+      {
+        "id": "workshop",
+        "title": "Workshop, SFO airport hotel",
+        "location": {
+          "lat": 37.616,
+          "lon": -122.389
+        },
+        "start_min": 480,
+        "end_min": 720,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 8,
+    "fx-asianart": 7,
+    "fx-deyoung": 7,
+    "fx-ferrybldg": 5,
+    "fx-bampfa": 6
+  }
+}

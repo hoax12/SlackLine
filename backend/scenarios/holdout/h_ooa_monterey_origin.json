@@ -1,0 +1,37 @@
+{
+  "id": "h_ooa_monterey_origin",
+  "category": "out_of_area",
+  "description": "Visitor coming up from Monterey for a Palo Alto dinner 18:00-20:00.",
+  "request": {
+    "persona": "out_of_area",
+    "service_date": "2026-11-01",
+    "origin": {
+      "lat": 36.6002,
+      "lon": -121.8947
+    },
+    "origin_label": "Monterey",
+    "day_start_min": 480,
+    "day_end_min": 1439,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "dinner",
+        "title": "Dinner, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 1080,
+        "end_min": 1200,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-cantor": 7,
+    "fx-stanford-dish": 5
+  }
+}

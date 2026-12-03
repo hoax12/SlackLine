@@ -1,0 +1,51 @@
+{
+  "id": "int_two_rounds_sj",
+  "category": "interview",
+  "description": "SF-based; morning onsite in San Jose 10:00-12:00, dinner with the recruiter in Palo Alto 18:30-20:00.",
+  "request": {
+    "persona": "interview",
+    "service_date": "2026-11-04",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa apartment",
+    "day_start_min": 420,
+    "day_end_min": 1380,
+    "interests": [
+      "food",
+      "park"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "sj-onsite",
+        "title": "Onsite, San Jose",
+        "location": {
+          "lat": 37.3292,
+          "lon": -121.889
+        },
+        "start_min": 600,
+        "end_min": 720,
+        "notes": ""
+      },
+      {
+        "id": "recruiter-dinner",
+        "title": "Dinner with recruiter, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 1110,
+        "end_min": 1200,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-stanford-dish": 7,
+    "fx-shoreline": 6,
+    "fx-cantor": 6,
+    "fx-pa-creamery": 3
+  }
+}

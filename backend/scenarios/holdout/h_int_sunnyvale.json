@@ -1,0 +1,41 @@
+{
+  "id": "h_int_sunnyvale",
+  "category": "interview",
+  "description": "SF hotel guest, Sunnyvale interview 13:00-16:00 Monday.",
+  "request": {
+    "persona": "interview",
+    "service_date": "2026-10-19",
+    "origin": {
+      "lat": 37.788,
+      "lon": -122.4075
+    },
+    "origin_label": "Union Square hotel",
+    "day_start_min": 480,
+    "day_end_min": 1320,
+    "interests": [
+      "museum",
+      "food"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "int",
+        "title": "Interview, Sunnyvale",
+        "location": {
+          "lat": 37.3784,
+          "lon": -122.0308
+        },
+        "start_min": 780,
+        "end_min": 960,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 7,
+    "fx-asianart": 6,
+    "fx-ferrybldg": 6,
+    "fx-pa-creamery": 5,
+    "fx-cantor": 6
+  }
+}

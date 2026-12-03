@@ -1,0 +1,40 @@
+{
+  "id": "h_conf_redwood_city",
+  "category": "conference",
+  "description": "SF resident at a Redwood City conference 09:00-17:30.",
+  "request": {
+    "persona": "conference",
+    "service_date": "2026-10-28",
+    "origin": {
+      "lat": 37.7767,
+      "lon": -122.4233
+    },
+    "origin_label": "Hayes Valley",
+    "day_start_min": 420,
+    "day_end_min": 1320,
+    "interests": [
+      "food",
+      "park"
+    ],
+    "budget_usd": 50.0,
+    "anchors": [
+      {
+        "id": "conf",
+        "title": "Conference, Redwood City",
+        "location": {
+          "lat": 37.4852,
+          "lon": -122.2364
+        },
+        "start_min": 540,
+        "end_min": 1050,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-dolores": 5,
+    "fx-mission-taqueria": 6,
+    "fx-tartine": 6,
+    "fx-stanford-dish": 4
+  }
+}

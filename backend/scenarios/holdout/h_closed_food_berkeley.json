@@ -1,0 +1,33 @@
+{
+  "id": "h_closed_food_berkeley",
+  "category": "closed_venue",
+  "description": "Berkeley day; the Cheese Board is closed.",
+  "request": {
+    "persona": "closed_venue",
+    "service_date": "2026-10-31",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 600,
+    "day_end_min": 1200,
+    "interests": [
+      "food",
+      "museum"
+    ],
+    "budget_usd": 60.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-cheeseboard": 8,
+    "fx-bampfa": 7,
+    "fx-tilden": 5,
+    "fx-mission-taqueria": 5
+  },
+  "venue_overrides": {
+    "fx-cheeseboard": {
+      "open": []
+    }
+  }
+}

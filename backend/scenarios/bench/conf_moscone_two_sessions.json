@@ -1,0 +1,53 @@
+{
+  "id": "conf_moscone_two_sessions",
+  "category": "conference",
+  "description": "Oakland commuter with a keynote 09:00-10:30 and a session 14:00-15:30 at Moscone; fill the gap.",
+  "request": {
+    "persona": "conference",
+    "service_date": "2026-10-06",
+    "origin": {
+      "lat": 37.803,
+      "lon": -122.2716
+    },
+    "origin_label": "Oakland 12th St",
+    "day_start_min": 420,
+    "day_end_min": 1260,
+    "interests": [
+      "museum",
+      "food"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "keynote",
+        "title": "Keynote, Moscone",
+        "location": {
+          "lat": 37.7841,
+          "lon": -122.401
+        },
+        "start_min": 540,
+        "end_min": 630,
+        "notes": ""
+      },
+      {
+        "id": "session",
+        "title": "Breakout session, Moscone",
+        "location": {
+          "lat": 37.7841,
+          "lon": -122.401
+        },
+        "start_min": 840,
+        "end_min": 930,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-asianart": 6,
+    "fx-yerba": 4,
+    "fx-ramen-soma": 6,
+    "fx-ferrybldg": 6,
+    "fx-mission-taqueria": 4
+  }
+}

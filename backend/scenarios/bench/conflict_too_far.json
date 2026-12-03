@@ -1,0 +1,48 @@
+{
+  "id": "conflict_too_far",
+  "category": "conflict",
+  "description": "SF meeting ends 17:00; Palo Alto dinner starts 17:20. No train covers it.",
+  "request": {
+    "persona": "conflict",
+    "service_date": "2026-10-14",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa",
+    "day_start_min": 480,
+    "day_end_min": 1380,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "sf-meeting",
+        "title": "Meeting, Salesforce Tower",
+        "location": {
+          "lat": 37.7897,
+          "lon": -122.3972
+        },
+        "start_min": 900,
+        "end_min": 1020,
+        "notes": ""
+      },
+      {
+        "id": "pa-dinner",
+        "title": "Dinner, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 1040,
+        "end_min": 1140,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-ferrybldg": 5,
+    "fx-ramen-soma": 4
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "conflict_back_to_back_ok",
+  "category": "conflict",
+  "description": "Control: two SF anchors 10:00-11:00 and 11:20-12:00, a short walk apart.",
+  "request": {
+    "persona": "conflict",
+    "service_date": "2026-10-20",
+    "origin": {
+      "lat": 37.788,
+      "lon": -122.4075
+    },
+    "origin_label": "Union Square",
+    "day_start_min": 480,
+    "day_end_min": 1260,
+    "interests": [
+      "museum",
+      "food"
+    ],
+    "budget_usd": 70.0,
+    "anchors": [
+      {
+        "id": "m1",
+        "title": "Meeting, Salesforce Tower",
+        "location": {
+          "lat": 37.7897,
+          "lon": -122.3972
+        },
+        "start_min": 600,
+        "end_min": 660,
+        "notes": ""
+      },
+      {
+        "id": "m2",
+        "title": "Coffee, Embarcadero",
+        "location": {
+          "lat": 37.793,
+          "lon": -122.3965
+        },
+        "start_min": 680,
+        "end_min": 720,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 8,
+    "fx-exploratorium": 7,
+    "fx-ferrybldg": 6,
+    "fx-coit": 4,
+    "fx-ramen-soma": 5
+  }
+}

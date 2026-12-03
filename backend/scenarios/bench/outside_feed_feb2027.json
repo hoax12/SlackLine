@@ -1,0 +1,42 @@
+{
+  "id": "outside_feed_feb2027",
+  "category": "outside_feed",
+  "description": "Persona A's day on 2027-02-17, after both feeds expire; every transit leg must be an estimate.",
+  "request": {
+    "persona": "outside_feed",
+    "service_date": "2027-02-17",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa hotel",
+    "day_start_min": 540,
+    "day_end_min": 1425,
+    "interests": [
+      "museum",
+      "park"
+    ],
+    "budget_usd": 85.0,
+    "anchors": [
+      {
+        "id": "dinner",
+        "title": "Dinner meetup, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 1140,
+        "end_min": 1260,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-deyoung": 8,
+    "fx-ggpark": 7,
+    "fx-crissy": 6,
+    "fx-cantor": 6,
+    "fx-mission-taqueria": 4
+  }
+}

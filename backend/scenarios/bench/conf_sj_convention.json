@@ -1,0 +1,46 @@
+{
+  "id": "conf_sj_convention",
+  "category": "conference",
+  "description": "SoMa resident at the San Jose convention center 09:00-17:00 Wednesday; Caltrain both ways.",
+  "request": {
+    "persona": "conference",
+    "service_date": "2026-09-23",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa apartment",
+    "day_start_min": 390,
+    "day_end_min": 1320,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 40.0,
+    "anchors": [
+      {
+        "id": "conf",
+        "title": "Conference, San Jose McEnery Center",
+        "location": {
+          "lat": 37.3292,
+          "lon": -121.889
+        },
+        "start_min": 540,
+        "end_min": 1020,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-ramen-soma": 5,
+    "fx-ferrybldg": 5,
+    "fx-mission-taqueria": 4
+  },
+  "expected": {
+    "anchors_feasible": true,
+    "binding": "first ride home: Local Weekday trip 151: San Jose Diridon Station 17:28 -> San Francisco Caltrain Station 18:46",
+    "last_ride_of_day": "Local Weekday trip 173: San Jose Diridon Station 23:30 -> San Francisco Caltrain Station 24:48 (GTFS >24h, after midnight)",
+    "query": "CT: ['San Jose Diridon Station'] -> ['San Francisco Caltrain Station'] on 2026-09-23; board after 17:25 (17:00 end + 20 walk + 5); arrive station by 21:54 (day end minus walk home)",
+    "source": "published GTFS feed data/raw/CT.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

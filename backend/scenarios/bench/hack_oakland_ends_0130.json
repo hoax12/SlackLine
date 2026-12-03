@@ -1,0 +1,45 @@
+{
+  "id": "hack_oakland_ends_0130",
+  "category": "hackathon",
+  "description": "Mission resident at an Oakland hackathon Saturday 10:00 to 01:30; last BART to SF leaves earlier.",
+  "request": {
+    "persona": "hackathon",
+    "service_date": "2026-09-26",
+    "origin": {
+      "lat": 37.7599,
+      "lon": -122.4148
+    },
+    "origin_label": "Mission District",
+    "day_start_min": 480,
+    "day_end_min": 1620,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 40.0,
+    "anchors": [
+      {
+        "id": "hack",
+        "title": "Hackathon, downtown Oakland",
+        "location": {
+          "lat": 37.803,
+          "lon": -122.2716
+        },
+        "start_min": 600,
+        "end_min": 1530,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-mission-taqueria": 5,
+    "fx-tartine": 5
+  },
+  "expected": {
+    "anchors_feasible": false,
+    "binding": "no ride after the anchor ends",
+    "last_ride_of_day": "Yellow-S trip 2000474: 12th Street / Oakland City Center 24:58 (GTFS >24h, after midnight) -> 16th Street / Mission 25:17 (GTFS >24h, after midnight)",
+    "query": "BA: ['12th Street'] -> ['16th Street', '24th Street'] on 2026-09-26; board after 25:37 (GTFS >24h, after midnight) (01:30 end + 2 walk + 5); arrive station by 26:45 (GTFS >24h, after midnight) (day end minus walk home)",
+    "source": "published GTFS feed data/raw/BA.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

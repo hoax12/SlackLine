@@ -1,0 +1,42 @@
+{
+  "id": "int_sf_from_berkeley",
+  "category": "interview",
+  "description": "Berkeley resident, interview at Salesforce Tower 09:30-12:30 Tuesday, free afternoon in SF.",
+  "request": {
+    "persona": "interview",
+    "service_date": "2026-10-13",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 450,
+    "day_end_min": 1260,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "sf-int",
+        "title": "Interview, Salesforce Tower",
+        "location": {
+          "lat": 37.7897,
+          "lon": -122.3972
+        },
+        "start_min": 570,
+        "end_min": 750,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-asianart": 7,
+    "fx-exploratorium": 8,
+    "fx-ferrybldg": 6,
+    "fx-ramen-soma": 4,
+    "fx-yerba": 3,
+    "fx-coit": 4
+  }
+}

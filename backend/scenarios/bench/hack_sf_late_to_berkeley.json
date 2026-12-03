@@ -1,0 +1,44 @@
+{
+  "id": "hack_sf_late_to_berkeley",
+  "category": "hackathon",
+  "description": "Berkeley student at a Moscone hackathon Saturday 09:00-23:30; must get home to Berkeley by BART.",
+  "request": {
+    "persona": "hackathon",
+    "service_date": "2026-10-17",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 450,
+    "day_end_min": 1530,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 30.0,
+    "anchors": [
+      {
+        "id": "hack",
+        "title": "Hackathon, Moscone West",
+        "location": {
+          "lat": 37.7841,
+          "lon": -122.401
+        },
+        "start_min": 540,
+        "end_min": 1410,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-cheeseboard": 5
+  },
+  "expected": {
+    "anchors_feasible": true,
+    "binding": "first ride home: Blue-N trip 1968993: Montgomery Street 23:48 -> Lake Merritt 24:02 (GTFS >24h, after midnight); Orange-N trip 1968544: Lake Merritt 24:09 (GTFS >24h, after midnight) -> Downtown Berkeley 24:23 (GTFS >24h, after midnight)",
+    "last_ride_of_day": "Yellow-N trip 1968487: Montgomery Street 24:20 (GTFS >24h, after midnight) -> 12th Street / Oakland City Center 24:34 (GTFS >24h, after midnight); Orange-N trip 1968545: 12th Street / Oakland City Center 24:43 (GTFS >24h, after midnight) -> Downtown Berkeley 24:57 (GTFS >24h, after midnight)",
+    "query": "BA: ['Montgomery', 'Powell'] -> ['Downtown Berkeley'] on 2026-10-17; board after 23:42 (23:30 end + 7 walk + 5); arrive station by 25:28 (GTFS >24h, after midnight) (day end minus walk home)",
+    "source": "published GTFS feed data/raw/BA.zip (stop_times/trips/calendar[_dates].txt), read by eval/validate_raw.py",
+    "human_checked": false
+  }
+}

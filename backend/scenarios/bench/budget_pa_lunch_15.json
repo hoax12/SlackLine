@@ -1,0 +1,40 @@
+{
+  "id": "budget_pa_lunch_15",
+  "category": "tight_budget",
+  "description": "Palo Alto, $15 budget, hard lunch 12:00-13:00 with a friend.",
+  "request": {
+    "persona": "tight_budget",
+    "service_date": "2026-10-18",
+    "origin": {
+      "lat": 37.4443,
+      "lon": -122.1607
+    },
+    "origin_label": "Palo Alto",
+    "day_start_min": 540,
+    "day_end_min": 1140,
+    "interests": [
+      "museum",
+      "park"
+    ],
+    "budget_usd": 15.0,
+    "anchors": [
+      {
+        "id": "lunch",
+        "title": "Lunch with a friend, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 720,
+        "end_min": 780,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-cantor": 8,
+    "fx-stanford-dish": 7,
+    "fx-shoreline": 6,
+    "fx-pa-creamery": 4
+  }
+}

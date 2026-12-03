@@ -1,0 +1,48 @@
+{
+  "id": "conflict_overlap",
+  "category": "conflict",
+  "description": "Lunch in SF 12:00-13:30 overlaps a 13:00-14:00 meeting in Palo Alto.",
+  "request": {
+    "persona": "conflict",
+    "service_date": "2026-10-07",
+    "origin": {
+      "lat": 37.7785,
+      "lon": -122.3985
+    },
+    "origin_label": "SoMa",
+    "day_start_min": 480,
+    "day_end_min": 1320,
+    "interests": [
+      "museum"
+    ],
+    "budget_usd": 60.0,
+    "anchors": [
+      {
+        "id": "lunch",
+        "title": "Team lunch, SoMa",
+        "location": {
+          "lat": 37.7785,
+          "lon": -122.3985
+        },
+        "start_min": 720,
+        "end_min": 810,
+        "notes": ""
+      },
+      {
+        "id": "pa-meeting",
+        "title": "Meeting, Palo Alto",
+        "location": {
+          "lat": 37.4443,
+          "lon": -122.1607
+        },
+        "start_min": 780,
+        "end_min": 840,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-sfmoma": 6,
+    "fx-cantor": 6
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "id": "closed_museums_morning_only",
+  "category": "closed_venue",
+  "description": "Holiday hours: SF museums open 10:00-12:00 only.",
+  "request": {
+    "persona": "closed_venue",
+    "service_date": "2026-11-27",
+    "origin": {
+      "lat": 37.7767,
+      "lon": -122.4233
+    },
+    "origin_label": "Hayes Valley",
+    "day_start_min": 540,
+    "day_end_min": 1200,
+    "interests": [
+      "museum",
+      "park"
+    ],
+    "budget_usd": 80.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-sfmoma": 9,
+    "fx-deyoung": 8,
+    "fx-asianart": 7,
+    "fx-calacademy": 8,
+    "fx-exploratorium": 7,
+    "fx-ggpark": 5,
+    "fx-dolores": 4
+  },
+  "venue_overrides": {
+    "fx-sfmoma": {
+      "open": [
+        [
+          600,
+          720
+        ]
+      ]
+    },
+    "fx-deyoung": {
+      "open": [
+        [
+          600,
+          720
+        ]
+      ]
+    },
+    "fx-asianart": {
+      "open": [
+        [
+          600,
+          720
+        ]
+      ]
+    },
+    "fx-calacademy": {
+      "open": [
+        [
+          600,
+          720
+        ]
+      ]
+    },
+    "fx-exploratorium": {
+      "open": [
+        [
+          600,
+          720
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "closed_all_museums_parks_day",
+  "category": "closed_venue",
+  "description": "Every museum closed; parks and attractions only.",
+  "request": {
+    "persona": "closed_venue",
+    "service_date": "2026-10-26",
+    "origin": {
+      "lat": 37.7767,
+      "lon": -122.4233
+    },
+    "origin_label": "Hayes Valley",
+    "day_start_min": 540,
+    "day_end_min": 1200,
+    "interests": [
+      "museum",
+      "park"
+    ],
+    "budget_usd": 50.0,
+    "anchors": []
+  },
+  "utility": {
+    "fx-ggpark": 7,
+    "fx-crissy": 7,
+    "fx-dolores": 5,
+    "fx-paintedladies": 4,
+    "fx-coit": 5,
+    "fx-sfmoma": 8
+  },
+  "venue_overrides": {
+    "fx-sfmoma": {
+      "open": []
+    },
+    "fx-deyoung": {
+      "open": []
+    },
+    "fx-asianart": {
+      "open": []
+    },
+    "fx-calacademy": {
+      "open": []
+    },
+    "fx-exploratorium": {
+      "open": []
+    },
+    "fx-cantor": {
+      "open": []
+    },
+    "fx-bampfa": {
+      "open": []
+    }
+  }
+}

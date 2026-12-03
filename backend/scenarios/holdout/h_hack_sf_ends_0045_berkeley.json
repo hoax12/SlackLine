@@ -1,0 +1,37 @@
+{
+  "id": "h_hack_sf_ends_0045_berkeley",
+  "category": "hackathon",
+  "description": "Berkeley student, SF Embarcadero hackathon Saturday 10:00-00:45.",
+  "request": {
+    "persona": "hackathon",
+    "service_date": "2026-11-07",
+    "origin": {
+      "lat": 37.8703,
+      "lon": -122.268
+    },
+    "origin_label": "Downtown Berkeley",
+    "day_start_min": 480,
+    "day_end_min": 1620,
+    "interests": [
+      "food"
+    ],
+    "budget_usd": 30.0,
+    "anchors": [
+      {
+        "id": "hack",
+        "title": "Hackathon, Embarcadero",
+        "location": {
+          "lat": 37.793,
+          "lon": -122.3965
+        },
+        "start_min": 600,
+        "end_min": 1485,
+        "notes": ""
+      }
+    ]
+  },
+  "utility": {
+    "fx-cheeseboard": 5,
+    "fx-ferrybldg": 4
+  }
+}

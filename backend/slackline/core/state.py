@@ -91,8 +91,11 @@ class SelectorResult(Frozen):
     tokens_out: int = 0
 
 
-LegMode = Literal["walk", "transit"]
-LegProvenance = Literal["verified", "estimated"]
+LegMode = Literal["walk", "transit", "no_service"]
+# "none" is only for no_service legs: there is no ride, so nothing to verify
+# or estimate. A no_service leg's arrive_min equals depart_min and must never
+# be read as an arrival; the Auditor fails it.
+LegProvenance = Literal["verified", "estimated", "none"]
 
 
 class Leg(Frozen):
@@ -177,6 +180,8 @@ class Finding(Frozen):
     subject_ids: tuple[str, ...] = ()
     window: Optional[tuple[int, int]] = None
     iteration: int = 0
+    # Deterministic ways out, for conflicts repair cannot fix (anchor pre-check).
+    options: tuple[str, ...] = ()
 
 
 # --- Typed repair constraints (no English parsing anywhere) -----------------
@@ -230,6 +235,30 @@ class PlanRequest(Frozen):
     interests: tuple[str, ...] = ()
 
 
+Feasibility = Literal["feasible", "infeasible", "undetermined"]
+DataVerification = Literal["complete", "partial", "estimated"]
+Outcome = Literal["first_pass", "repaired", "anchors_with_meals", "anchors_only"]
+
+
+class PlanStatus(Frozen):
+    """Three independent answers, never collapsed into one "verified" flag.
+
+    feasibility: no fail findings at the final iteration (feasible); a hard
+        check could not run for missing data (undetermined); else infeasible.
+    data_verification: every transit leg schedule-verified and every venue's
+        hours known (complete); none of it (estimated); else partial.
+    outcome: which path produced the plan.
+    """
+
+    feasibility: Feasibility
+    data_verification: DataVerification
+    outcome: Outcome
+
+    @property
+    def verified(self) -> bool:
+        return self.feasibility == "feasible" and self.data_verification == "complete"
+
+
 class PlanState(Frozen):
     """The one shared state object the whole pipeline runs over."""
 
@@ -245,6 +274,7 @@ class PlanState(Frozen):
     schedule_feed_date: Optional[str] = None    # build date of the GTFS index
     events_dataset_date: Optional[str] = None   # build date of the events artifact
     notices: tuple[str, ...] = ()               # degraded-source flags, disclosures
+    status: Optional[PlanStatus] = None         # set once, after the final audit
 
 
 def minutes_to_hhmm(m: int) -> str:

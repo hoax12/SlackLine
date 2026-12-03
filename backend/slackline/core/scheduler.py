@@ -17,7 +17,9 @@ Typed repair constraints are consumed natively here:
 * max_total_cost      — greedy skips candidates whose known price would push
                         the running total (plus transit allowance) over
 * require_meal_window — if no food stop overlaps the window after greedy,
-                        food candidates get a forced second pass
+                        food candidates get a forced second pass; a meal
+                        may be moved, or started later (centred in the
+                        window) so that it actually splits the gap
 """
 
 from __future__ import annotations
@@ -102,6 +104,9 @@ def build_itinerary(
     )
 
     by_id = {c.id: c for c in candidates}
+    # Earliest start per candidate, set only by the meal-window pass: a meal
+    # laid out ASAP lands at the edge of a food gap and never splits it.
+    not_before: dict[str, int] = {}
 
     def layout(order: Sequence[str]) -> tuple[list[_Point], int, frozenset[str]]:
         """Chain times through the given order. Always returns a layout, plus
@@ -134,6 +139,8 @@ def build_itinerary(
                     leg.arrive_min + constants.WALK_ARRIVAL_BUFFER_MIN
                     - anchor.start_min,
                 )
+                if leg.mode == "no_service":
+                    lateness += navigator.missed_by_min(leg)
                 points.append(
                     _Point("anchor", anchor.id, anchor.location,
                            anchor.start_min, anchor.end_min)
@@ -144,9 +151,12 @@ def build_itinerary(
                     index, prev.ref, cand.id, prev.loc, cand.location,
                     _depart_from(prev, depart_caps), request.service_date,
                 )
-                start = leg.arrive_min + constants.WALK_ARRIVAL_BUFFER_MIN
+                start = max(
+                    leg.arrive_min + constants.WALK_ARRIVAL_BUFFER_MIN,
+                    not_before.get(cand.id, 0),
+                )
                 start, ok = _fit_open_window(cand, start)
-                if not ok:
+                if not ok or leg.mode == "no_service":
                     bad.add(cand.id)
                 end = start + cand.duration_min
                 cap = depart_caps.get(cand.id)
@@ -167,6 +177,8 @@ def build_itinerary(
             _depart_from(prev, depart_caps), request.service_date,
         )
         lateness += max(0, leg.arrive_min - day_end)
+        if leg.mode == "no_service":
+            lateness += navigator.missed_by_min(leg)
         points.append(
             _Point("home", "home", request.origin, leg.arrive_min, leg.arrive_min)
         )
@@ -206,6 +218,33 @@ def build_itinerary(
             if not r.startswith("anchor:")
         )
 
+    def _place_meal(base: list[str], cand_id: str, window) -> Optional[list[str]]:
+        """Insert a meal inside the window. Earliest placement wins when it
+        already splits the gap below the food-gap fail threshold; otherwise
+        try a placement centred in the window, then fall back to earliest."""
+        not_before.pop(cand_id, None)
+        earliest = _try_insert_in_window(
+            base, cand_id, layout, window.start_min, window.end_min
+        )
+        if earliest is not None:
+            placed = next(p for p in layout(earliest)[0] if p.ref == cand_id)
+            if (
+                placed.start - window.start_min <= constants.FOOD_GAP_FAIL_MIN
+                and window.end_min - placed.end <= constants.FOOD_GAP_FAIL_MIN
+            ):
+                return earliest
+        not_before[cand_id] = max(
+            window.start_min,
+            (window.start_min + window.end_min - by_id[cand_id].duration_min) // 2,
+        )
+        centred = _try_insert_in_window(
+            base, cand_id, layout, window.start_min, window.end_min
+        )
+        if centred is not None:
+            return centred
+        not_before.pop(cand_id, None)
+        return earliest
+
     for window in meal_windows:
         while not _has_food_in_window(
             order, by_id, layout, window.start_min, window.end_min
@@ -221,12 +260,24 @@ def build_itinerary(
                     )
                     if projected > cost_cap:
                         continue
-                trial = _try_insert_in_window(
-                    order, cand.id, layout, window.start_min, window.end_min
-                )
+                trial = _place_meal(order, cand.id, window)
                 if trial is not None:
                     order = trial
                     placed_ids.append(cand.id)
+                    inserted = True
+                    break
+            if inserted:
+                break
+            # No new meal fits (often the budget): move an already-placed
+            # meal into the window instead, best-ranked first.
+            for cand in ordered:
+                if not cand.is_food or cand.id not in placed_ids:
+                    continue
+                trial = _place_meal(
+                    [ref for ref in order if ref != cand.id], cand.id, window
+                )
+                if trial is not None:
+                    order = trial
                     inserted = True
                     break
             if inserted:
@@ -399,6 +450,12 @@ def _slack_and_binding(
     departure of the day for the same stop pair. The binding constraint
     names whichever cap is tightest.
     """
+    if leg.mode == "no_service":
+        return (
+            -navigator.missed_by_min(leg),
+            f"no service: last {leg.agency or 'transit'} departure "
+            f"{minutes_to_hhmm(leg.last_depart_of_day_min or leg.depart_min)}",
+        )
     caps: list[tuple[int, str]] = []
     if nxt.kind == "anchor":
         caps.append(

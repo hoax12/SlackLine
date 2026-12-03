@@ -13,8 +13,14 @@ from typing import Iterator, Optional
 
 from slackline import telemetry
 from slackline.cache import TTLCache
-from slackline.core import auditor, constants, navigator, repair, scheduler
-from slackline.core.state import Finding, PlanRequest, PlanState
+from slackline.core import auditor, constants, navigator, precheck, repair, scheduler
+from slackline.core.state import (
+    Finding,
+    MaxTotalCost,
+    PlanRequest,
+    PlanState,
+    RequireMealWindow,
+)
 from slackline.llm import narrator as narrator_stage
 from slackline.llm import selector as selector_stage
 from slackline.sources import places
@@ -54,6 +60,101 @@ class Pipeline:
                 else None
             ),
         )
+
+        # --- Anchor pre-check -------------------------------------------
+        # If the hard anchors alone conflict, no candidate choice or repair
+        # can help: skip straight to an honest infeasible answer.
+        yield _ev("stage_started", stage="precheck", iteration=0)
+        t0 = time.perf_counter()
+        anchors_itinerary, conflicts = precheck.check_anchors(
+            request, self.index, leg_resolver=resolve
+        )
+        ms = _ms_since(t0)
+        record.add_stage("precheck", 0, ms)
+        yield _ev(
+            "stage_completed", stage="precheck", iteration=0, ms=ms,
+            payload={"conflicts": [f.model_dump() for f in conflicts]},
+        )
+        if conflicts:
+            for f in conflicts:
+                yield _ev("finding", finding=f.model_dump(), iteration=0)
+            record.add_findings(conflicts)
+            record.degraded_to_anchors = True
+            state = state.model_copy(
+                update={
+                    "itinerary": anchors_itinerary,
+                    "findings": conflicts,
+                    "degraded_to_anchors": True,
+                }
+            )
+            outcome = "anchors_only"
+        else:
+            state, outcome = yield from self._plan(state, record, resolve)
+
+        # --- Status (three separate fields, from the final audit) -----------
+        status = auditor.plan_status(
+            request,
+            state.itinerary,
+            [f for f in state.findings if f.iteration == state.iteration],
+            {c.id: c for c in state.candidates},
+            outcome,
+        )
+        state = state.model_copy(update={"status": status})
+        record.status = status.model_dump()
+
+        # --- Narrator ---------------------------------------------------------
+        yield _ev("stage_started", stage="narrator", iteration=state.iteration)
+        t0 = time.perf_counter()
+        chunks: list[str] = []
+        violations: list[str] = []
+        for chunk in narrator_stage.narrate(
+            state, provider=self.provider, violations=violations
+        ):
+            chunks.append(chunk)
+            yield _ev("narration_delta", text=chunk)
+        record.narration_violations = violations
+        narrator_ms = _ms_since(t0)
+        tokens = getattr(self.provider, "last_usage", None)
+        record.add_stage(
+            "narrator", state.iteration, narrator_ms,
+            tokens_in=tokens.tokens_in if tokens else 0,
+            tokens_out=tokens.tokens_out if tokens else 0,
+        )
+        yield _ev(
+            "stage_completed", stage="narrator", iteration=state.iteration,
+            ms=narrator_ms, payload={"length": sum(len(c) for c in chunks)},
+        )
+
+        # --- Done ----------------------------------------------------------------
+        if state.itinerary is not None:
+            legs = [t.leg for t in state.itinerary.transitions]
+            record.legs_verified = sum(
+                1 for leg in legs
+                if leg.mode == "transit" and leg.provenance == "verified"
+            )
+            record.legs_estimated = sum(
+                1 for leg in legs
+                if leg.mode == "transit" and leg.provenance == "estimated"
+            )
+            record.legs_no_service = sum(1 for leg in legs if leg.mode == "no_service")
+        record.cache = self.cache.stats()
+        record.total_ms = _ms_since(run_start)
+        record_path = telemetry.write_run_record(record, self.telemetry_dir)
+        yield _ev(
+            "done",
+            state=state.model_dump(),
+            status=status.model_dump(),
+            narration="".join(chunks),
+            telemetry=record.to_dict(),
+            telemetry_path=record_path,
+        )
+
+    # ------------------------------------------------------------------
+
+    def _plan(self, state: PlanState, record, resolve):
+        """Scout -> Selector -> Scheduler/Auditor -> bounded repair ->
+        fallback. A generator: yields events, returns (state, outcome)."""
+        request = state.request
 
         # --- Scout ------------------------------------------------------
         yield _ev("stage_started", stage="scout", iteration=0)
@@ -130,81 +231,64 @@ class Pipeline:
             )
             yield from events
 
-        # --- Deterministic floor -------------------------------------------
-        if _fails_at(state.findings, state.iteration):
-            final_iter = state.iteration + 1
-            yield _ev(
-                "repair_iteration",
-                iteration=final_iter,
-                degraded_to_anchors=True,
-                constraints=[],
-                needs_selector=False,
-                unresolvable=[],
-            )
-            state = state.model_copy(update={"degraded_to_anchors": True})
-            record.degraded_to_anchors = True
-            t0 = time.perf_counter()
-            anchors_only = scheduler.build_itinerary(
-                request, (), None, (), self.index, leg_resolver=resolve
-            )
-            record.add_stage("scheduler", final_iter, _ms_since(t0))
-            t0 = time.perf_counter()
-            findings = auditor.audit(
-                request, anchors_only,
-                {c.id: c for c in state.candidates}, final_iter,
-            )
-            record.add_stage("auditor", final_iter, _ms_since(t0))
-            record.add_findings(findings)
-            state = state.model_copy(
-                update={
-                    "itinerary": anchors_only,
-                    "findings": state.findings + findings,
-                    "iteration": final_iter,
-                }
-            )
-            for f in findings:
-                yield _ev("finding", finding=f.model_dump(), iteration=final_iter)
-
-        # --- Narrator ---------------------------------------------------------
-        yield _ev("stage_started", stage="narrator", iteration=state.iteration)
+        # --- Deterministic fallback ----------------------------------------
+        # Anchors plus the best-fitting meals first (an anchors-only long day
+        # always fails food_gap); only then anchors alone.
+        if not _fails_at(state.findings, state.iteration):
+            return state, ("first_pass" if state.iteration == 0 else "repaired")
+        final_iter = state.iteration + 1
+        yield _ev(
+            "repair_iteration",
+            iteration=final_iter,
+            degraded_to_anchors=True,
+            constraints=[],
+            needs_selector=False,
+            unresolvable=[],
+        )
+        record.degraded_to_anchors = True
         t0 = time.perf_counter()
-        chunks: list[str] = []
-        for chunk in narrator_stage.narrate(state, provider=self.provider):
-            chunks.append(chunk)
-            yield _ev("narration_delta", text=chunk)
-        narrator_ms = _ms_since(t0)
-        tokens = getattr(self.provider, "last_usage", None)
-        record.add_stage(
-            "narrator", state.iteration, narrator_ms,
-            tokens_in=tokens.tokens_in if tokens else 0,
-            tokens_out=tokens.tokens_out if tokens else 0,
+        itinerary, findings, outcome = self._fallback(state, final_iter, resolve)
+        record.add_stage("fallback", final_iter, _ms_since(t0))
+        record.add_findings(findings)
+        state = state.model_copy(
+            update={
+                "itinerary": itinerary,
+                "findings": state.findings + findings,
+                "iteration": final_iter,
+                "degraded_to_anchors": True,
+            }
         )
-        yield _ev(
-            "stage_completed", stage="narrator", iteration=state.iteration,
-            ms=narrator_ms, payload={"length": sum(len(c) for c in chunks)},
-        )
+        for f in findings:
+            yield _ev("finding", finding=f.model_dump(), iteration=final_iter)
+        return state, outcome
 
-        # --- Done ----------------------------------------------------------------
-        if state.itinerary is not None:
-            transit_legs = [
-                t.leg for t in state.itinerary.transitions if t.leg.mode == "transit"
-            ]
-            record.legs_verified = sum(
-                1 for leg in transit_legs if leg.provenance == "verified"
-            )
-            record.legs_estimated = sum(
-                1 for leg in transit_legs if leg.provenance == "estimated"
-            )
-        record.cache = self.cache.stats()
-        record.total_ms = _ms_since(run_start)
-        record_path = telemetry.write_run_record(record, self.telemetry_dir)
-        yield _ev(
-            "done",
-            state=state.model_dump(),
-            narration="".join(chunks),
-            telemetry=record.to_dict(),
-            telemetry_path=record_path,
+    def _fallback(self, state: PlanState, iteration: int, resolve):
+        request = state.request
+        by_id = {c.id: c for c in state.candidates}
+        food = tuple(c for c in state.candidates if c.is_food)
+        constraints: tuple = tuple(
+            c for c in state.constraints if c.kind == "ban_candidate"
         )
+        if request.budget_usd is not None:
+            constraints += (MaxTotalCost(amount_usd=request.budget_usd),)
+        last = [f for f in state.findings if f.iteration == state.iteration]
+        for _ in range(constants.FALLBACK_MEAL_PASSES if food else 0):
+            constraints += tuple(
+                w for w in _meal_windows(last) if w not in constraints
+            )
+            itinerary = scheduler.build_itinerary(
+                request, food, state.selector, constraints, self.index,
+                leg_resolver=resolve,
+            )
+            last = auditor.audit(request, itinerary, by_id, iteration)
+            if not auditor.has_failures(last):
+                return itinerary, last, "anchors_with_meals"
+            if all(w in constraints for w in _meal_windows(last)):
+                break  # no new gap to target; more passes cannot help
+        itinerary = scheduler.build_itinerary(
+            request, (), None, (), self.index, leg_resolver=resolve
+        )
+        return itinerary, auditor.audit(request, itinerary, by_id, iteration), "anchors_only"
 
     # ------------------------------------------------------------------
 
@@ -326,6 +410,14 @@ def _ev(event_type: str, **fields) -> dict:
 
 def _ms_since(t0: float) -> float:
     return (time.perf_counter() - t0) * 1000.0
+
+
+def _meal_windows(findings) -> list[RequireMealWindow]:
+    return [
+        RequireMealWindow(start_min=f.window[0], end_min=f.window[1])
+        for f in findings
+        if f.check == constants.CHECK_FOOD_GAP and f.severity == "fail" and f.window
+    ]
 
 
 def _fails_at(findings: tuple[Finding, ...], iteration: int) -> bool:

@@ -27,10 +27,10 @@ export interface PlanRequest {
 export interface Leg {
   from_ref: string;
   to_ref: string;
-  mode: "walk" | "transit";
+  mode: "walk" | "transit" | "no_service";
   depart_min: number;
   arrive_min: number;
-  provenance: "verified" | "estimated";
+  provenance: "verified" | "estimated" | "none";
   agency?: string | null;
   route?: string | null;
   from_stop?: string | null;
@@ -61,6 +61,7 @@ export interface Finding {
   message: string;
   subject_ids: string[];
   iteration: number;
+  options?: string[];
 }
 
 export interface Candidate {
@@ -71,6 +72,12 @@ export interface Candidate {
   source_url?: string | null;
   fetched_at?: string | null;
   price_usd?: number | null;
+}
+
+export interface PlanStatus {
+  feasibility: "feasible" | "infeasible" | "undetermined";
+  data_verification: "complete" | "partial" | "estimated";
+  outcome: "first_pass" | "repaired" | "anchors_with_meals" | "anchors_only";
 }
 
 export interface PlanState {
@@ -88,6 +95,7 @@ export interface PlanState {
   schedule_feed_date: string | null;
   events_dataset_date: string | null;
   notices: string[];
+  status: PlanStatus | null;
 }
 
 export type StreamEvent =
@@ -111,6 +119,7 @@ export type StreamEvent =
   | {
       type: "done";
       state: PlanState;
+      status: PlanStatus;
       narration: string;
       telemetry: Record<string, unknown>;
     };

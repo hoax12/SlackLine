@@ -312,7 +312,7 @@ export default function App() {
                   <span className="panel-number">03</span>
                   <div>
                     <h2>Your day, in plain English</h2>
-                    <p>The readable version of the verified plan.</p>
+                    <p>The readable version of the plan and its status.</p>
                   </div>
                 </div>
                 <p className="narration">{narration}</p>

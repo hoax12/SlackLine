@@ -63,6 +63,10 @@ TRANSIT_CACHE_BUCKET_MIN = 15
 
 # --- Repair loop -----------------------------------------------------------------
 REPAIR_MAX_ITERATIONS = 2
+# Fallback: anchors plus meals, re-targeting each remaining food gap. Two
+# meals cover the 10h eating window against a 6h fail threshold; the third
+# pass is headroom. Bounded so the fallback can never loop.
+FALLBACK_MEAL_PASSES = 3
 
 # --- Scout -------------------------------------------------------------------------
 SCOUT_POOL_MIN = 20

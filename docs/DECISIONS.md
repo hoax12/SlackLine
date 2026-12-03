@@ -41,7 +41,8 @@ finding invalidates a choice (closed venue, budget overrun).
 
 **Bounded repair: two iterations, then a deterministic degrade-to-anchors floor.**
 Alternative: iterate until clean, or let the model "try harder".
-An honest "here is what provably works" beats a fourth guess. Findings
+An honest fallback beats a fourth guess (since Phase 1: anchors plus meals,
+then anchors only, with a status that says whether even that passes). Findings
 accumulate across iterations and are never overwritten — repair convergence
 is the strongest number this project produces and overwriting would make it
 unmeasurable.
@@ -172,3 +173,68 @@ and the official BART Aug 10, 2026 timetable PDFs on 2026-08-08):
 * **Next.js** — SSR machinery unusable on a static host; Vite static build.
 * **Playwright** — one Vitest suite for the URL codec is the only frontend
   logic that can corrupt data.
+
+## Phase 1: reliability and honesty
+
+**In-memory timetable per (agency, service date) instead of per-query SQL self-joins.**
+Alternative: add SQLite indexes or precompute stop-pair tables at build time.
+The feed is ~60k stop_times; one scan per agency per date is ~0.1 s and turns
+every later lookup into dict/list walks. No build-format change, golden
+outputs identical. `Departure` became a NamedTuple: ~270k are built per cold
+plan and frozen-dataclass construction was the next hotspot.
+
+**Transfers are keyed by station (agency + stop name), not stop_id.**
+Alternative: keep stop_id keys, or add parent_station to the index build.
+BART publishes one stop_id per platform, so cross-platform transfers (the
+late-night Yellow->Orange at MacArthur) were invisible and the index claimed
+service ended at 21:28. Names are unique per agency in CT+BA; the 10-min
+transfer buffer covers the platform change. Rebuilding with parent_station
+would be cleaner if a future feed reuses names.
+
+**Navigator queries each destination station separately and picks earliest door arrival.**
+Alternative: let the index minimize arrival over all nearby stops at once.
+The index minimizes stop arrival; a 2-min-earlier arrival at a station a
+30-min walk away beat the station next door (persona B home at 00:13, -13
+slack, instead of 23:44, +16).
+
+**`no_service` leg mode with provenance `none`; arrive_min = depart_min.**
+Alternative: keep an "estimated transit" leg after service ends, or fall back
+to a multi-hour walk. An estimate after the last train is a phantom ride.
+`no_service` carries the last departure; the Auditor fails it under
+last_departure_risk (once; feasibility skips it) and the UI never shows an
+arrival time for it.
+
+**Anchor pre-check reuses Scheduler + Auditor on anchors alone, keeping only feasibility / last_departure_risk fails, excluding the origin leg.**
+Alternative: a separate conflict solver. Reuse means one definition of
+"reachable". food_gap/budget on an anchors-only day are not anchor conflicts.
+The origin -> first-anchor leg is excluded because the layout leaves home only
+30 min before the first anchor; a "conflict" there may only mean "leave earlier".
+Options: latest workable departure by binary search (monotone in departure
+time) and "rideshare/drive, not modeled".
+
+**Fallback: anchors + meals (up to FALLBACK_MEAL_PASSES = 3 gap re-targets), then anchors only.**
+Alternative: anchors only (old), or another full repair pass. Anchors-only
+long days always fail food_gap. Two meals cover the 10h window against the 6h
+threshold; the third pass is headroom; the loop stops early when no new gap
+appears. Outcome `anchors_with_meals` was added to the doc's three outcomes.
+
+**Meal-window pass may move a placed meal and start it later (centred) — but only when earliest placement doesn't already split the gap.**
+Alternative: always centre, or never wait. The layout starts venues at
+arrival, so a meal could only land at a gap's edge, never splitting it
+(persona B: one affordable meal, gap never closed). Always centring cost
+persona A fixture 30 min of tightest slack for nothing, so earliest wins when
+both resulting gaps are under FOOD_GAP_FAIL_MIN.
+
+**Three status fields (feasibility / data_verification / outcome), "verified" only when feasible AND complete.**
+Alternative: one verified flag. A plan can pass every check on estimated
+legs, or have perfect data and still fail. undetermined = no fail but a hard
+check lacked data (unknown hours, or unpriced venues under a budget);
+estimated transit legs lower data_verification, not feasibility.
+
+**Narrator: model text is buffered and checked before display (times, unplanned venue names, "verified").**
+Alternative: stream model tokens directly. A violation cannot be un-streamed,
+so the check runs first; on violation the template is shown and the
+violation is recorded in telemetry. Venue check is the negative form (no
+candidate outside the plan named) because free prose can't be parsed for names.
+Leg counts say "match the published timetables" so "verified" is reserved for
+the plan-level claim.

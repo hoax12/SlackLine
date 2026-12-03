@@ -31,6 +31,7 @@ from slackline.core.state import (
     Itinerary,
     LatLng,
     PlanRequest,
+    PlanStatus,
     minutes_to_hhmm,
 )
 
@@ -58,6 +59,8 @@ def has_failures(findings: Sequence[Finding]) -> bool:
 def _check_feasibility(itinerary: Itinerary, iteration: int) -> list[Finding]:
     out = []
     for t in itinerary.transitions:
+        if t.leg.mode == "no_service":
+            continue  # reported once, by last_departure_risk
         if t.slack_min < 0:
             out.append(
                 Finding(
@@ -79,6 +82,26 @@ def _check_last_departure(itinerary: Itinerary, iteration: int) -> list[Finding]
     out = []
     for t in itinerary.transitions:
         leg = t.leg
+        if leg.mode == "no_service":
+            last = (
+                f"the last {leg.agency or 'transit'} departure was "
+                f"{minutes_to_hhmm(leg.last_depart_of_day_min)}"
+                if leg.last_depart_of_day_min is not None
+                else "no service runs"
+            )
+            out.append(
+                Finding(
+                    check=constants.CHECK_LAST_DEPARTURE,
+                    severity="fail",
+                    message=(
+                        f"no transit service for leg {leg.from_ref} -> "
+                        f"{leg.to_ref} at {minutes_to_hhmm(leg.depart_min)}: {last}"
+                    ),
+                    subject_ids=(leg.from_ref, leg.to_ref),
+                    iteration=iteration,
+                )
+            )
+            continue
         if leg.mode != "transit" or leg.last_depart_of_day_min is None:
             continue
         if leg.provenance == "estimated":
@@ -326,3 +349,46 @@ def _check_out_of_area(
                 )
             )
     return out
+
+
+def plan_status(
+    request: PlanRequest,
+    itinerary: Itinerary,
+    final_findings: Sequence[Finding],
+    candidates_by_id: Mapping[str, Candidate],
+    outcome: str,
+) -> PlanStatus:
+    """Derive the three status fields from the final audit. Deterministic.
+
+    undetermined: no fail, but a hard check could not run for missing data
+    (a placed venue with unknown hours, or a budget with unpriced venues).
+    """
+    placed = [
+        candidates_by_id[i.ref_id] for i in itinerary.items
+        if i.kind == "candidate" and i.ref_id in candidates_by_id
+    ]
+    if any(f.severity == "fail" for f in final_findings):
+        feasibility = "infeasible"
+    elif any(c.open_windows is None for c in placed) or (
+        request.budget_usd is not None and any(c.price_usd is None for c in placed)
+    ):
+        feasibility = "undetermined"
+    else:
+        feasibility = "feasible"
+
+    legs = [t.leg for t in itinerary.transitions if t.leg.mode != "walk"]
+    known = sum(1 for leg in legs if leg.provenance == "verified") + sum(
+        1 for c in placed if c.open_windows is not None
+    )
+    unknown = sum(1 for leg in legs if leg.provenance != "verified") + sum(
+        1 for c in placed if c.open_windows is None
+    )
+    if unknown == 0:
+        verification = "complete"
+    elif known == 0:
+        verification = "estimated"
+    else:
+        verification = "partial"
+    return PlanStatus(
+        feasibility=feasibility, data_verification=verification, outcome=outcome
+    )

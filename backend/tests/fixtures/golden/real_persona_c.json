@@ -1,0 +1,213 @@
+{
+ "itinerary": {
+  "items": [
+   {
+    "kind": "origin",
+    "ref_id": "origin",
+    "start_min": 480,
+    "end_min": 480
+   },
+   {
+    "kind": "candidate",
+    "ref_id": "fx-yerba",
+    "start_min": 498,
+    "end_min": 538
+   },
+   {
+    "kind": "anchor",
+    "ref_id": "innovaccer-onsite",
+    "start_min": 600,
+    "end_min": 930
+   },
+   {
+    "kind": "candidate",
+    "ref_id": "fx-ferrybldg",
+    "start_min": 943,
+    "end_min": 1003
+   },
+   {
+    "kind": "candidate",
+    "ref_id": "fx-dolores",
+    "start_min": 1047,
+    "end_min": 1107
+   },
+   {
+    "kind": "candidate",
+    "ref_id": "fx-ramen-soma",
+    "start_min": 1149,
+    "end_min": 1199
+   },
+   {
+    "kind": "origin",
+    "ref_id": "home",
+    "start_min": 1215,
+    "end_min": 1215
+   }
+  ],
+  "transitions": [
+   {
+    "from_ref": "origin",
+    "to_ref": "fx-yerba",
+    "leg": {
+     "from_ref": "origin",
+     "to_ref": "fx-yerba",
+     "mode": "walk",
+     "depart_min": 480,
+     "arrive_min": 493,
+     "provenance": "estimated",
+     "agency": null,
+     "route": null,
+     "trip_id": null,
+     "from_stop": null,
+     "to_stop": null,
+     "transit_depart_min": null,
+     "transit_arrive_min": null,
+     "last_depart_of_day_min": null,
+     "note": "walk ~13 min (4.8 km/h, 1.3 detour factor)"
+    },
+    "slack_min": 727,
+    "binding_constraint": "day ends 21:00"
+   },
+   {
+    "from_ref": "fx-yerba",
+    "to_ref": "innovaccer-onsite",
+    "leg": {
+     "from_ref": "fx-yerba",
+     "to_ref": "innovaccer-onsite",
+     "mode": "walk",
+     "depart_min": 538,
+     "arrive_min": 554,
+     "provenance": "estimated",
+     "agency": null,
+     "route": null,
+     "trip_id": null,
+     "from_stop": null,
+     "to_stop": null,
+     "transit_depart_min": null,
+     "transit_arrive_min": null,
+     "last_depart_of_day_min": null,
+     "note": "walk ~16 min (4.8 km/h, 1.3 detour factor)"
+    },
+    "slack_min": 41,
+    "binding_constraint": "anchor start 10:00"
+   },
+   {
+    "from_ref": "innovaccer-onsite",
+    "to_ref": "fx-ferrybldg",
+    "leg": {
+     "from_ref": "innovaccer-onsite",
+     "to_ref": "fx-ferrybldg",
+     "mode": "walk",
+     "depart_min": 930,
+     "arrive_min": 938,
+     "provenance": "estimated",
+     "agency": null,
+     "route": null,
+     "trip_id": null,
+     "from_stop": null,
+     "to_stop": null,
+     "transit_depart_min": null,
+     "transit_arrive_min": null,
+     "last_depart_of_day_min": null,
+     "note": "walk ~8 min (4.8 km/h, 1.3 detour factor)"
+    },
+    "slack_min": 202,
+    "binding_constraint": "venue closes 20:00"
+   },
+   {
+    "from_ref": "fx-ferrybldg",
+    "to_ref": "fx-dolores",
+    "leg": {
+     "from_ref": "fx-ferrybldg",
+     "to_ref": "fx-dolores",
+     "mode": "transit",
+     "depart_min": 1003,
+     "arrive_min": 1042,
+     "provenance": "verified",
+     "agency": "BA",
+     "route": "Yellow-S",
+     "trip_id": "1965197",
+     "from_stop": "Embarcadero",
+     "to_stop": "16th Street / Mission",
+     "transit_depart_min": 1020,
+     "transit_arrive_min": 1027,
+     "last_depart_of_day_min": 1510,
+     "note": "BA Yellow-S Embarcadero 17:00 -> 16th Street / Mission 17:07"
+    },
+    "slack_min": 158,
+    "binding_constraint": "day ends 21:00"
+   },
+   {
+    "from_ref": "fx-dolores",
+    "to_ref": "fx-ramen-soma",
+    "leg": {
+     "from_ref": "fx-dolores",
+     "to_ref": "fx-ramen-soma",
+     "mode": "transit",
+     "depart_min": 1108,
+     "arrive_min": 1144,
+     "provenance": "verified",
+     "agency": "BA",
+     "route": "Yellow-N",
+     "trip_id": "1965281",
+     "from_stop": "16th Street / Mission",
+     "to_stop": "Powell Street",
+     "transit_depart_min": 1133,
+     "transit_arrive_min": 1137,
+     "last_depart_of_day_min": 1464,
+     "note": "BA Yellow-N 16th Street / Mission 18:53 -> Powell Street 18:57"
+    },
+    "slack_min": 66,
+    "binding_constraint": "day ends 21:00"
+   },
+   {
+    "from_ref": "fx-ramen-soma",
+    "to_ref": "home",
+    "leg": {
+     "from_ref": "fx-ramen-soma",
+     "to_ref": "home",
+     "mode": "walk",
+     "depart_min": 1199,
+     "arrive_min": 1215,
+     "provenance": "estimated",
+     "agency": null,
+     "route": null,
+     "trip_id": null,
+     "from_stop": null,
+     "to_stop": null,
+     "transit_depart_min": null,
+     "transit_arrive_min": null,
+     "last_depart_of_day_min": null,
+     "note": "walk ~16 min (4.8 km/h, 1.3 detour factor)"
+    },
+    "slack_min": 45,
+    "binding_constraint": "day ends 21:00"
+   }
+  ]
+ },
+ "findings": [
+  {
+   "check": "venue_hours",
+   "severity": "warn",
+   "message": "Dolores Park: hours unverified",
+   "subject_ids": [
+    "fx-dolores"
+   ],
+   "window": null,
+   "iteration": 0,
+   "options": []
+  },
+  {
+   "check": "food_gap",
+   "severity": "warn",
+   "message": "4h43m without an eating opportunity (11:00-15:43)",
+   "subject_ids": [],
+   "window": [
+    660,
+    943
+   ],
+   "iteration": 0,
+   "options": []
+  }
+ ]
+}

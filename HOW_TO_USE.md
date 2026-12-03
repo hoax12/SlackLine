@@ -133,11 +133,13 @@ Auditor  iter 2  → AUDIT CLEAN
 Result: 8 stops, 3 of 6 transit legs schedule-verified, 21 min at the tightest
 transition (bound by the 19:00 anchor).
 
-**Persona B — Berkeley → Civic Center** (Saturday show). Repair cannot clear
-every failure, so the deterministic floor drops to hard anchors only. You get
-a banner saying so and a 3-stop plan where everything shown is provably
-reachable. This path is *supposed* to happen — it is the honest floor, not a
-crash.
+**Persona B — Berkeley → Civic Center** (Saturday show, $40 budget). The
+first pass blows the budget and leaves a long food gap; repair re-ranks under
+the budget and moves one affordable meal into the gap. The ride home after the
+22:30 show is a verified late-night BART transfer (home 23:44, 16 min slack).
+If the anchors themselves cannot work (e.g. a show ending after the last
+train), the anchor pre-check returns status *infeasible* with the conflict and
+options instead of a plan.
 
 ---
 

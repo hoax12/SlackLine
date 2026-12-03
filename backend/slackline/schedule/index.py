@@ -16,7 +16,7 @@ import datetime as dt
 import math
 import sqlite3
 from dataclasses import dataclass
-from typing import Optional
+from typing import NamedTuple, Optional
 
 
 @dataclass(frozen=True)
@@ -28,9 +28,10 @@ class Stop:
     lon: float
 
 
-@dataclass(frozen=True)
-class Departure:
-    """One scheduled ride between two stops on one trip."""
+class Departure(NamedTuple):
+    """One scheduled ride between two stops on one trip. A NamedTuple, not a
+    frozen dataclass: a cold plan builds ~270k of these and frozen-dataclass
+    construction was the top remaining cost."""
 
     agency: str
     trip_id: str
@@ -61,6 +62,7 @@ class ScheduleIndex:
         self._pair_cache: dict[tuple, list[Departure]] = {}
         self._near_cache: dict[tuple, list[Stop]] = {}
         self._stop_lookup_cache: Optional[dict[tuple[str, str], Stop]] = None
+        self._timetables: dict[tuple[str, str], tuple[dict, dict]] = {}
 
     # -- plumbing ----------------------------------------------------------
 
@@ -166,6 +168,48 @@ class ScheduleIndex:
         self._service_cache[key] = result
         return result
 
+    # -- in-memory timetable ---------------------------------------------------------
+
+    def _timetable(self, agency: str, service_date: str) -> tuple[dict, dict]:
+        """Every trip running on the date, loaded in one scan and memoized.
+
+        ``trips``: trip_id -> (route, headsign, ((stop_id, arr, dep), ...) in
+        stop_sequence order). ``visits``: stop_id -> [(trip_id, position)].
+        The feed is small (~60k stop_times), so this replaces per-query SQL
+        self-joins, which were ~90% of plan latency.
+        """
+        key = (agency, service_date)
+        cached = self._timetables.get(key)
+        if cached is not None:
+            return cached
+        services = self.active_services(agency, service_date)
+        meta: dict[str, tuple[str, str]] = {}
+        for trip_id, service_id, headsign, short_name, long_name in self.con.execute(
+            "SELECT t.trip_id, t.service_id, t.headsign, r.short_name, r.long_name "
+            "FROM trips t LEFT JOIN routes r "
+            "ON r.agency=t.agency AND r.route_id=t.route_id WHERE t.agency=?",
+            (agency,),
+        ):
+            if service_id in services:
+                meta[trip_id] = (short_name or long_name or agency, headsign or "")
+        seqs: dict[str, list[tuple[str, int, int]]] = {}
+        for trip_id, stop_id, arr, dep in self.con.execute(
+            "SELECT trip_id, stop_id, arr_min, dep_min FROM stop_times "
+            "WHERE agency=? ORDER BY trip_id, seq",
+            (agency,),
+        ):
+            if trip_id in meta:
+                seqs.setdefault(trip_id, []).append((stop_id, arr, dep))
+        trips: dict[str, tuple[str, str, tuple]] = {}
+        visits: dict[str, list[tuple[str, int]]] = {}
+        for trip_id, seq in seqs.items():
+            trips[trip_id] = (*meta[trip_id], tuple(seq))
+            for pos, (stop_id, _, _) in enumerate(seq):
+                visits.setdefault(stop_id, []).append((trip_id, pos))
+        result = (trips, visits)
+        self._timetables[key] = result
+        return result
+
     # -- departures ----------------------------------------------------------------
 
     def departures_between(
@@ -195,40 +239,19 @@ class ScheduleIndex:
         for agency, (froms, tos) in by_agency.items():
             if not froms or not tos:
                 continue
-            services = self.active_services(agency, service_date)
-            if not services:
-                continue
+            trips, visits = self._timetable(agency, service_date)
             stop_by_id = {s.stop_id: s for s in froms + tos}
-            f_marks = ",".join("?" * len(froms))
-            t_marks = ",".join("?" * len(tos))
-            sql = (
-                "SELECT a.stop_id, b.stop_id, a.dep_min, b.arr_min, t.trip_id,"
-                "       t.service_id, t.headsign, r.short_name, r.long_name "
-                "FROM stop_times a "
-                "JOIN stop_times b ON b.agency=a.agency AND b.trip_id=a.trip_id "
-                "JOIN trips t ON t.agency=a.agency AND t.trip_id=a.trip_id "
-                "LEFT JOIN routes r ON r.agency=t.agency AND r.route_id=t.route_id "
-                f"WHERE a.agency=? AND a.stop_id IN ({f_marks}) "
-                f"AND b.stop_id IN ({t_marks}) AND a.seq < b.seq"
-            )
-            params = [agency] + [s.stop_id for s in froms] + [s.stop_id for s in tos]
-            for row in self.con.execute(sql, params):
-                (f_id, t_id, dep, arr, trip_id, service_id, headsign,
-                 short_name, long_name) = row
-                if service_id not in services:
-                    continue
-                out.append(
-                    Departure(
-                        agency=agency,
-                        trip_id=trip_id,
-                        route=short_name or long_name or agency,
-                        headsign=headsign or "",
-                        from_stop=stop_by_id[f_id],
-                        to_stop=stop_by_id[t_id],
-                        dep_min=dep,
-                        arr_min=arr,
-                    )
-                )
+            to_ids = {s.stop_id for s in tos}
+            for f_id in dict.fromkeys(s.stop_id for s in froms):
+                for trip_id, pos in visits.get(f_id, ()):
+                    route, headsign, seq = trips[trip_id]
+                    dep = seq[pos][2]
+                    for t_id, arr, _ in seq[pos + 1:]:
+                        if t_id in to_ids:
+                            out.append(Departure(
+                                agency, trip_id, route, headsign,
+                                stop_by_id[f_id], stop_by_id[t_id], dep, arr,
+                            ))
         out.sort(key=lambda d: (d.dep_min, d.arr_min, d.agency, d.trip_id))
         self._pair_cache[cache_key] = out
         return out
@@ -291,44 +314,24 @@ class ScheduleIndex:
         for stop in stops:
             by_agency.setdefault(stop.agency, []).append(stop)
         for agency, pinned in by_agency.items():
-            services = self.active_services(agency, service_date)
-            if not services:
-                continue
-            marks = ",".join("?" * len(pinned))
-            condition = (
-                f"a.stop_id IN ({marks})" if from_side else f"b.stop_id IN ({marks})"
-            )
-            sql = (
-                "SELECT a.stop_id, b.stop_id, a.dep_min, b.arr_min, t.trip_id,"
-                "       t.service_id, t.headsign, r.short_name, r.long_name "
-                "FROM stop_times a "
-                "JOIN stop_times b ON b.agency=a.agency AND b.trip_id=a.trip_id "
-                "JOIN trips t ON t.agency=a.agency AND t.trip_id=a.trip_id "
-                "LEFT JOIN routes r ON r.agency=t.agency AND r.route_id=t.route_id "
-                f"WHERE a.agency=? AND {condition} AND a.seq < b.seq"
-            )
-            params = [agency] + [s.stop_id for s in pinned]
-            for row in self.con.execute(sql, params):
-                (f_id, t_id, dep, arr, trip_id, service_id, headsign,
-                 short_name, long_name) = row
-                if service_id not in services:
-                    continue
-                f_stop = stop_lookup.get((agency, f_id))
-                t_stop = stop_lookup.get((agency, t_id))
-                if f_stop is None or t_stop is None:
-                    continue
-                out.append(
-                    Departure(
-                        agency=agency,
-                        trip_id=trip_id,
-                        route=short_name or long_name or agency,
-                        headsign=headsign or "",
-                        from_stop=f_stop,
-                        to_stop=t_stop,
-                        dep_min=dep,
-                        arr_min=arr,
-                    )
-                )
+            trips, visits = self._timetable(agency, service_date)
+            for pin_id in dict.fromkeys(s.stop_id for s in pinned):
+                for trip_id, pos in visits.get(pin_id, ()):
+                    route, headsign, seq = trips[trip_id]
+                    if from_side:
+                        f_id, _, dep = seq[pos]
+                        pairs = ((f_id, dep, t_id, arr) for t_id, arr, _ in seq[pos + 1:])
+                    else:
+                        t_id, arr, _ = seq[pos]
+                        pairs = ((f_id, dep, t_id, arr) for f_id, _, dep in seq[:pos])
+                    for f_id, dep, t_id, arr in pairs:
+                        f_stop = stop_lookup.get((agency, f_id))
+                        t_stop = stop_lookup.get((agency, t_id))
+                        if f_stop is None or t_stop is None:
+                            continue
+                        out.append(Departure(
+                            agency, trip_id, route, headsign, f_stop, t_stop, dep, arr,
+                        ))
         self._pair_cache[cache_key] = out
         return out
 
@@ -344,7 +347,7 @@ class ScheduleIndex:
     # precomputed once per (stop set, date) and each query is a bisect.
 
     def _from_tables(self, from_stops: list[Stop], service_date: str) -> dict:
-        """Per intermediate stop: first-leg rides sorted by (dep, arr, trip)
+        """Per intermediate station: first-leg rides sorted by (dep, arr, trip)
         with a suffix argmin over (arr, dep, trip) — 'earliest arrival among
         departures at or after t' in O(log n) — plus the same rides sorted by
         (arr,) with a prefix argmax over (dep, -arr, trip) — 'latest departure
@@ -359,7 +362,7 @@ class ScheduleIndex:
             return cached
         groups: dict[tuple[str, str], list[Departure]] = {}
         for ride in self._rides_from(from_stops, service_date):
-            groups.setdefault((ride.agency, ride.to_stop.stop_id), []).append(ride)
+            groups.setdefault(_station(ride.to_stop), []).append(ride)
         tables = {}
         for group_key, rides in groups.items():
             by_dep = sorted(rides, key=lambda d: (d.dep_min, d.arr_min, d.trip_id))
@@ -390,7 +393,7 @@ class ScheduleIndex:
         return tables
 
     def _to_tables(self, to_stops: list[Stop], service_date: str) -> dict:
-        """Per intermediate stop: second-leg rides sorted by (dep, arr, trip)
+        """Per intermediate station: second-leg rides sorted by (dep, arr, trip)
         — 'first connection departing at or after t' is a bisect — plus the
         single ride with the latest departure (max (dep, -arr, trip))."""
         key = (
@@ -403,7 +406,7 @@ class ScheduleIndex:
             return cached
         groups: dict[tuple[str, str], list[Departure]] = {}
         for ride in self._rides_to(to_stops, service_date):
-            groups.setdefault((ride.agency, ride.from_stop.stop_id), []).append(ride)
+            groups.setdefault(_station(ride.from_stop), []).append(ride)
         tables = {}
         for group_key, rides in groups.items():
             by_dep = sorted(rides, key=lambda d: (d.dep_min, d.arr_min, d.trip_id))
@@ -429,8 +432,8 @@ class ScheduleIndex:
         if direct is not None:
             candidates.append((direct,))
 
-        to_ids = {(s.agency, s.stop_id) for s in to_stops}
-        from_ids = {(s.agency, s.stop_id) for s in from_stops}
+        to_ids = {_station(s) for s in to_stops}
+        from_ids = {_station(s) for s in from_stops}
         from_tables = self._from_tables(from_stops, service_date)
         to_tables = self._to_tables(to_stops, service_date)
         for key, (by_dep, deps, suffix_min_arr, _, _, _) in from_tables.items():
@@ -470,13 +473,33 @@ class ScheduleIndex:
     ) -> Optional[tuple[Departure, ...]]:
         """Journey with the latest possible initial departure of the service
         day (direct or one transfer), post-midnight included."""
+        key = (
+            "last_journey",
+            tuple(sorted((s.agency, s.stop_id) for s in from_stops)),
+            tuple(sorted((s.agency, s.stop_id) for s in to_stops)),
+            service_date,
+            transfer_buffer_min,
+        )
+        if key not in self._pair_cache:
+            self._pair_cache[key] = self._last_journey(
+                from_stops, to_stops, service_date, transfer_buffer_min
+            )
+        return self._pair_cache[key]
+
+    def _last_journey(
+        self,
+        from_stops: list[Stop],
+        to_stops: list[Stop],
+        service_date: str,
+        transfer_buffer_min: int,
+    ) -> Optional[tuple[Departure, ...]]:
         candidates: list[tuple[Departure, ...]] = []
         direct = self.last_departure(from_stops, to_stops, service_date)
         if direct is not None:
             candidates.append((direct,))
 
-        to_ids = {(s.agency, s.stop_id) for s in to_stops}
-        from_ids = {(s.agency, s.stop_id) for s in from_stops}
+        to_ids = {_station(s) for s in to_stops}
+        from_ids = {_station(s) for s in from_stops}
         from_tables = self._from_tables(from_stops, service_date)
         to_tables = self._to_tables(to_stops, service_date)
         for key, (_, _, last_second) in to_tables.items():
@@ -503,6 +526,15 @@ class ScheduleIndex:
                 tuple(r.trip_id for r in j),
             ),
         )
+
+
+def _station(stop: Stop) -> tuple[str, str]:
+    """Transfer key. BART publishes one stop_id per platform (MacArthur is
+    K30-1..K30-4), so keying transfers on stop_id silently dropped every
+    cross-platform change, e.g. the late-night Yellow->Orange at MacArthur.
+    Platforms of one station share a name; the transfer buffer covers the
+    platform change."""
+    return (stop.agency, stop.name)
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

@@ -2,6 +2,7 @@ import type { StreamEvent } from "../types";
 
 const STAGE_LABELS: Record<string, string> = {
   pipeline: "Pipeline",
+  precheck: "Anchor pre-check",
   scout: "Scout",
   selector: "Selector",
   scheduler: "Scheduler",
@@ -77,10 +78,10 @@ export function TraceView({ events }: { events: StreamEvent[] }) {
               <li key={i} className="trace-row repair enter">
                 {event.degraded_to_anchors ? (
                   <>
-                    <span className="badge badge-floor">Anchors floor</span>
+                    <span className="badge badge-floor">Fallback</span>
                     <span>
-                      Degraded to hard anchors — everything shown is provably
-                      reachable
+                      Repair could not clear every failure: falling back to
+                      hard anchors plus meals, then anchors only
                     </span>
                   </>
                 ) : (

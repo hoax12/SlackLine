@@ -1,4 +1,4 @@
-import type { PlanState } from "../types";
+import type { PlanState, PlanStatus } from "../types";
 import { minutesToHhmm } from "../types";
 
 function ageDays(iso: string | null): string {
@@ -11,6 +11,40 @@ function slackClass(slack: number): string {
   if (slack < 0) return "neg";
   if (slack <= 20) return "tight";
   return "";
+}
+
+const FEASIBILITY: Record<PlanStatus["feasibility"], [string, string]> = {
+  feasible: ["Feasible", "ok"],
+  undetermined: ["Undetermined", "warn"],
+  infeasible: ["Infeasible", "fail"],
+};
+const VERIFICATION: Record<PlanStatus["data_verification"], [string, string]> = {
+  complete: ["Data complete", "ok"],
+  partial: ["Data partial", "warn"],
+  estimated: ["Data estimated", "warn"],
+};
+const OUTCOME: Record<PlanStatus["outcome"], string> = {
+  first_pass: "First pass",
+  repaired: "Repaired",
+  anchors_with_meals: "Fallback: anchors + meals",
+  anchors_only: "Fallback: anchors only",
+};
+
+/** Three separate status fields; "Verified" only when feasible AND complete. */
+export function StatusBadges({ status }: { status: PlanStatus | null }) {
+  if (!status) return null;
+  const [fLabel, fClass] = FEASIBILITY[status.feasibility];
+  const [vLabel, vClass] = VERIFICATION[status.data_verification];
+  const verified =
+    status.feasibility === "feasible" && status.data_verification === "complete";
+  return (
+    <div className="status-badges">
+      {verified && <span className="badge badge-verified">Verified</span>}
+      <span className={`badge badge-${fClass}`}>{fLabel}</span>
+      <span className={`badge badge-${vClass}`}>{vLabel}</span>
+      <span className="badge badge-repair">{OUTCOME[status.outcome]}</span>
+    </div>
+  );
 }
 
 /** The finished plan: timeline, per-transition slack with its binding
@@ -37,9 +71,14 @@ export function PlanView({ state }: { state: PlanState }) {
     (t) => t.leg.provenance === "verified",
   ).length;
   const estimated = transitLegs.length - verified;
+  const lastIteration = Math.max(0, ...state.findings.map((f) => f.iteration));
+  const finalFails = state.findings.filter(
+    (f) => f.severity === "fail" && f.iteration === lastIteration,
+  );
 
   return (
     <div className="plan">
+      <StatusBadges status={state.status} />
       <div className="proof-stats">
         {minSlack !== null && (
           <div className={`stat ${slackClass(minSlack)}`}>
@@ -76,10 +115,23 @@ export function PlanView({ state }: { state: PlanState }) {
 
       {state.degraded_to_anchors && (
         <div className="banner floor">
-          Repair could not clear every failure — this plan is your hard anchors
-          only, and every leg shown is provably reachable.
+          {state.status?.outcome === "anchors_with_meals"
+            ? "Repair could not clear every failure, so this plan keeps your hard anchors plus meals."
+            : "This plan is your hard anchors only."}
         </div>
       )}
+      {finalFails.map((f, i) => (
+        <div key={`fail-${i}`} className="banner error">
+          {f.message}
+          {f.options && f.options.length > 0 && (
+            <ul>
+              {f.options.map((o) => (
+                <li key={o}>{o}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
       {state.notices.map((n) => (
         <div key={n} className="banner notice">
           {n}
@@ -107,15 +159,18 @@ export function PlanView({ state }: { state: PlanState }) {
                       className={`badge badge-${transition.leg.provenance}`}
                       title={transition.leg.note ?? ""}
                     >
-                      {transition.leg.provenance === "verified"
-                        ? `Verified ${[transition.leg.agency, transition.leg.route]
-                            .filter(Boolean)
-                            .join(" ")}`
-                        : `Estimated ${transition.leg.mode}`}
+                      {transition.leg.mode === "no_service"
+                        ? "No service"
+                        : transition.leg.provenance === "verified"
+                          ? `Verified ${[transition.leg.agency, transition.leg.route]
+                              .filter(Boolean)
+                              .join(" ")}`
+                          : `Estimated ${transition.leg.mode}`}
                     </span>
                     <span className="leg-times">
-                      {minutesToHhmm(transition.leg.depart_min)} →{" "}
-                      {minutesToHhmm(transition.leg.arrive_min)}
+                      {transition.leg.mode === "no_service"
+                        ? `from ${minutesToHhmm(transition.leg.depart_min)}, no arrival`
+                        : `${minutesToHhmm(transition.leg.depart_min)} → ${minutesToHhmm(transition.leg.arrive_min)}`}
                     </span>
                     <span className="binding">
                       Binding: {transition.binding_constraint}
@@ -125,8 +180,11 @@ export function PlanView({ state }: { state: PlanState }) {
               )}
               <div className={`stop ${item.kind}`}>
                 <span className="time">
-                  {minutesToHhmm(item.start_min)}
-                  {item.end_min !== item.start_min &&
+                  {transition?.leg.mode === "no_service" && item.kind === "origin"
+                    ? "—"
+                    : minutesToHhmm(item.start_min)}
+                  {item.kind !== "origin" &&
+                    item.end_min !== item.start_min &&
                     `–${minutesToHhmm(item.end_min)}`}
                 </span>
                 <div className="stop-body">

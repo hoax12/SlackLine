@@ -7,8 +7,8 @@ Design positions (section 7 of the plan):
   constraints. The Selector is re-invoked only when a finding invalidates a
   *choice*: a closed venue or a budget overrun.
 * The loop is capped at REPAIR_MAX_ITERATIONS (2). If failures persist, the
-  deterministic floor drops every candidate and keeps only the anchors —
-  an honest "here is what provably works" rather than a fourth guess.
+  deterministic fallback keeps the anchors plus the best-fitting meals, then
+  anchors only, and the status says whether even that passes the audit.
 * No English parsing anywhere: constraints are typed objects consumed
   natively by the Scheduler and rendered into the Selector prompt.
 """

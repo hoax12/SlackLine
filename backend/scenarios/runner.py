@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from slackline.core.state import PlanRequest  # noqa: E402
 from slackline.pipeline import Pipeline  # noqa: E402
 from slackline.schedule.index import ScheduleIndex  # noqa: E402
-from slackline.telemetry import batch_record  # noqa: E402
+from slackline.telemetry import batch_record, percentile  # noqa: E402
 
 SCENARIO_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,11 +41,22 @@ def load_scenarios() -> list[dict]:
     return out
 
 
+def _group_latency(runs: list[dict]) -> dict[str, list[float]]:
+    out: dict[str, list[float]] = {}
+    for r in runs:
+        out.setdefault(r["request_id"].split("#")[0], []).append(r["total_ms"])
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--db", default=os.path.join("data", "schedule_index.sqlite"))
     ap.add_argument("--repeat", type=int, default=5, help="runs per scenario")
     ap.add_argument("--out", default=os.path.join("var", "batch"))
+    ap.add_argument(
+        "--fresh-index", action="store_true",
+        help="new ScheduleIndex per run (cold memo caches, first-request latency)",
+    )
     args = ap.parse_args(argv)
 
     index = ScheduleIndex(args.db) if os.path.exists(args.db) else None
@@ -56,7 +67,9 @@ def main(argv=None) -> int:
     for scenario in load_scenarios():
         request = PlanRequest.model_validate(scenario["request"])
         for i in range(args.repeat):
-            pipeline = Pipeline(index=index)  # fresh cache per run: honest latency
+            if args.fresh_index and index is not None:
+                index = ScheduleIndex(args.db)
+            pipeline = Pipeline(index=index)  # fresh leg cache per run
             done = None
             repair_events = 0
             for event in pipeline.run(request, request_id=f"{scenario['id']}#{i}"):
@@ -75,6 +88,14 @@ def main(argv=None) -> int:
             )
 
     batch = batch_record(runs)
+    batch["per_scenario_latency_ms"] = {
+        sid: {
+            "p50": round(percentile(ms, 50), 2),
+            "p95": round(percentile(ms, 95), 2),
+        }
+        for sid, ms in _group_latency(runs).items()
+    }
+    batch["fresh_index"] = args.fresh_index
     os.makedirs(args.out, exist_ok=True)
     stamp = time.strftime("%Y%m%d_%H%M%S")
     path = os.path.join(args.out, f"batch_{stamp}.json")

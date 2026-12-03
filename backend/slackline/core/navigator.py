@@ -153,9 +153,22 @@ def resolve_leg(
         if last is not None:
             last_dep_min, last_agency = last
             if last_dep_min < earliest_depart_min + constants.TRANSFER_BUFFER_MIN:
-                reason = (
-                    f"after last {last_agency} departure "
-                    f"{minutes_to_hhmm(last_dep_min)}"
+                # Service between these stops has ended for the day. No
+                # phantom train: emit no_service, with no arrival time.
+                return Leg(
+                    from_ref=from_ref,
+                    to_ref=to_ref,
+                    mode="no_service",
+                    depart_min=earliest_depart_min,
+                    arrive_min=earliest_depart_min,
+                    provenance="none",
+                    agency=last_agency,
+                    last_depart_of_day_min=last_dep_min,
+                    note=(
+                        f"no {last_agency} service after "
+                        f"{minutes_to_hhmm(last_dep_min)} (last departure); "
+                        f"walk ~{walk_min} min is beyond the walking limit"
+                    ),
                 )
     estimate_leg = Leg(
         from_ref=from_ref,
@@ -169,6 +182,17 @@ def resolve_leg(
         note=f"estimated transit ~{est_min} min ({reason})",
     )
     return estimate_leg if estimate_leg.arrive_min < walk_leg.arrive_min else walk_leg
+
+
+def missed_by_min(leg: Leg) -> int:
+    """For a no_service leg: minutes by which the last departure was missed
+    (at least 1, so any no_service leg is strictly a violation)."""
+    if leg.last_depart_of_day_min is None:
+        return 1
+    return max(
+        1,
+        leg.depart_min + constants.TRANSFER_BUFFER_MIN - leg.last_depart_of_day_min,
+    )
 
 
 def _last_journey_info(
@@ -225,8 +249,17 @@ def _verified_transit_leg(
     if not from_stops or not to_stops:
         return None
 
+    # Query each destination station separately: the index minimizes arrival
+    # at the stop, and a 2-minute-earlier arrival at a station a 30-minute
+    # walk away must not beat the station next door. Door arrival decides.
+    to_groups: dict[tuple[str, str], list] = {}
+    for stop in to_stops:
+        to_groups.setdefault((stop.agency, stop.name), []).append(stop)
+
     best: Optional[Leg] = None
-    for origin_stop in from_stops:
+    for origin_stop, to_group in (
+        (o, g) for o in from_stops for g in to_groups.values()
+    ):
         walk_to_stop = walk_minutes(
             from_loc, LatLng(lat=origin_stop.lat, lon=origin_stop.lon)
         )
@@ -234,7 +267,7 @@ def _verified_transit_leg(
             earliest_depart_min + walk_to_stop + constants.TRANSFER_BUFFER_MIN
         )
         journey = index.next_journey(
-            [origin_stop], to_stops, service_date, board_after,
+            [origin_stop], to_group, service_date, board_after,
             constants.TRANSFER_BUFFER_MIN,
         )
         if not journey:

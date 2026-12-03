@@ -44,6 +44,9 @@ class RunRecord:
     cache: dict[str, dict[str, int]] = field(default_factory=dict)
     legs_verified: int = 0
     legs_estimated: int = 0
+    legs_no_service: int = 0
+    status: dict[str, str] = field(default_factory=dict)  # feasibility/data_verification/outcome
+    narration_violations: list[str] = field(default_factory=list)
     findings: list[dict] = field(default_factory=list)  # accumulated, all iterations
     errors: list[str] = field(default_factory=list)
     degraded_sources: list[str] = field(default_factory=list)
@@ -83,6 +86,9 @@ class RunRecord:
             "cache": self.cache,
             "legs_verified": self.legs_verified,
             "legs_estimated": self.legs_estimated,
+            "legs_no_service": self.legs_no_service,
+            "status": self.status,
+            "narration_violations": self.narration_violations,
             "findings": self.findings,
             "errors": self.errors,
             "degraded_sources": self.degraded_sources,

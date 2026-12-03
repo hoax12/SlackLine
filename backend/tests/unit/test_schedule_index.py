@@ -101,9 +101,11 @@ def test_last_northbound_caltrain_saturday(index):
 
 @pytest.mark.parametrize("date", [WEEKDAY, SATURDAY])
 def test_last_sf_bound_bart_from_berkeley(index, date):
-    """Last SF-bound journey from Downtown Berkeley: 00:17 Orange to 19th
-    St Oakland, transfer, late-night Yellow, Embarcadero 01:09. The direct
-    Red line stops earlier in the evening, so this must be a transfer."""
+    """Last SF-bound journey from Downtown Berkeley: 00:17 Orange, transfer
+    to the late-night Yellow (same train at MacArthur 00:52 / 19th St 00:56),
+    Embarcadero 01:09. The direct Red line stops earlier in the evening, so
+    this must be a transfer. Transfers are station-level, so the
+    cross-platform change at MacArthur qualifies."""
     journey = index.last_journey(
         stops(index, "BA", "downtown berkeley"),
         stops(index, "BA", "embarcadero"),
@@ -114,9 +116,31 @@ def test_last_sf_bound_bart_from_berkeley(index, date):
     assert len(journey) == 2, "late-night SF service requires a transfer"
     first, second = journey
     assert first.dep_min == 24 * 60 + 17         # 1457, i.e. 00:17 (+1d)
-    assert first.to_stop.name == "19th Street Oakland"
-    assert second.dep_min == 24 * 60 + 56        # 00:56 Yellow from 19th St
+    assert first.to_stop.name in ("MacArthur", "19th Street Oakland")
+    assert second.route == "Yellow-S"
     assert second.arr_min == 24 * 60 + 69        # 1509, i.e. 01:09 (+1d)
+
+
+def test_cross_platform_transfer_found(index):
+    """Regression: BART stop_ids are per platform (MacArthur K30-1..4), and
+    transfers keyed on stop_id missed every cross-platform change. After a
+    22:30 show near Market St, Yellow-N -> MacArthur -> Orange-N still
+    reaches Berkeley; the old code claimed the last ride was 21:28."""
+    journey = index.last_journey(
+        stops(index, "BA", "montgomery street"),
+        stops(index, "BA", "downtown berkeley"),
+        SATURDAY,
+        TRANSFER_BUFFER_MIN,
+    )
+    assert journey is not None and len(journey) == 2
+    assert journey[0].dep_min > 22 * 60 + 30
+    after_show = index.next_journey(
+        stops(index, "BA", "montgomery street"),
+        stops(index, "BA", "downtown berkeley"),
+        SATURDAY, 22 * 60 + 40, TRANSFER_BUFFER_MIN,
+    )
+    assert after_show is not None
+    assert after_show[0].from_stop.name == "Montgomery Street"
 
 
 # --- calendar_dates overrides calendar ---------------------------------------

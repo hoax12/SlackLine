@@ -516,7 +516,8 @@ main {
 }
 .badge-verified, .badge-ok { color: var(--lime); background: var(--lime-soft); }
 .badge-estimated, .badge-warn { color: var(--amber); background: var(--amber-soft); }
-.badge-fail { color: var(--fail); background: var(--fail-soft); }
+.badge-fail, .badge-none { color: var(--fail); background: var(--fail-soft); }
+.status-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .badge-repair, .badge-floor, .badge-anchor { color: var(--violet); background: var(--violet-soft); }
 .badge-heuristic, .badge-src-geoapify { color: var(--blue); background: var(--blue-soft); }
 .badge-src-events { color: var(--amber); background: var(--amber-soft); }

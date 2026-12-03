@@ -85,3 +85,77 @@ leaves 00:20 (+1d). So persona_b is **feasible**, not infeasible. The infeasible
 path is covered by tests with a show ending 02:00 (no service) and by persona_b on
 the fixture index (home 00:04, 4 min after its 24:00 day end: pre-check returns
 infeasible with "leave by 22:14" and the not-modeled option).
+
+## Phase 2: evaluation benchmark
+
+- Date: 2026-12-03
+- Git SHA: 9defbc9 (clean tree for `backend/`)
+- Command (from `backend/`): `python -m eval.run --systems greedy,greedy_llm,llm --repeat 3`
+- Scenarios: 40 dev (`scenarios/bench`), 3 repeats per system = 120 runs per system, 360 total, 0 errors.
+  Holdout (`scenarios/holdout`, 10) **not run**: reserved for a single final run.
+- Full report: `backend/eval/report.md`; per-run records: `backend/var/eval/runs_20261203_152204.jsonl` (gitignored).
+- Systems: `greedy` = Slackline keyless (heuristic Selector, template Narrator); `greedy_llm` =
+  Slackline with live Selector + Narrator; `llm` = LLM-only planner (same candidates + leg table,
+  temperature 0, schema-constrained output).
+- Scored by the independent checker (`eval/checker.py`, no shared logic with Slackline).
+  35 of 40 scenarios have feasible anchors per the checker; 5 are infeasible by construction.
+
+### Headline (feasible scenarios, 105 runs per system)
+
+| system | hard-constraint violation rate | utility mean | optimality gap |
+|---|---|---|---|
+| greedy | 0.0% (0/105) | 5.57 | n/a until Phase 3 |
+| greedy_llm | 0.0% (0/105) | 4.80 | n/a until Phase 3 |
+| llm (baseline A) | 25.7% (27/105) | 4.72 | n/a until Phase 3 |
+
+LLM-only proven violation types on feasible scenarios (counts of violations, not runs):
+budget 18, venue_closed 16, travel 4, anchor_broken 1.
+
+### Other metrics
+
+| metric | greedy | greedy_llm | llm |
+|---|---|---|---|
+| anchor preservation, feasible scenarios | 105/105 | 105/105 | 104/105 |
+| detected infeasible (15 runs on 5 infeasible scenarios) | 15/15 | 15/15 | 3/15 |
+| silent failures (claims success, checker proves a violation; all 120 runs) | 0 | 0 | 39 |
+| estimate-dependent violations (feasible) | 3 runs | 3 runs | 3 runs |
+| latency p50 / p95 ms | 89 / 1098 | 10662 / 18408 | 1859 / 5891 |
+| tokens per plan (mean) | 0 | 3771 | 17614 |
+| cost per plan, USD list price | 0 | 0.0042 | 0.0055 |
+| narration consistency | - | 99.2% (119/120) | - |
+
+Notes, so none of these numbers is read wrong:
+- Anchor preservation over all 120 runs is 95.0% / 95.0% / 94.2%; every miss outside the feasible set
+  is in `conflict_overlap` or `conflict_too_far`, where the anchors cannot all be kept by construction.
+- The 3 estimate-dependent runs per system are all `conflict_sj_to_berkeley` (needs a Caltrain->BART
+  transfer; cross-agency transfers are not modeled, so the checker can only estimate).
+- The LLM baseline detected only `conflict_overlap` as infeasible; it claimed the three stranding
+  scenarios and `conflict_too_far` were feasible in all 12 runs.
+- `greedy_llm` is not pure Gemini: 21/120 runs used Groq `openai/gpt-oss-120b` for at least one call
+  (Gemini failure -> fallback), and 3/120 runs fell back to the heuristic Selector. Gemini requests for
+  `gemini-2.5-flash` were served by `gemini-3.5-flash-lite` (response `modelVersion`).
+- The one narration violation (`conflict_three_cities`) was a model-invented time (16:00); the template
+  was shown instead and the violation was logged.
+- Cost is list price at the standard paid tier (Gemini 3.5 Flash-Lite $0.30/$2.50 per 1M in/out; Groq
+  gpt-oss-120b $0.15/$0.60, with one unconfirmed report of a 2026-12-01 increase to $0.33/$0.71). The keys
+  may be on a free tier, in which case actual spend was $0.
+- `greedy` latency here is warm (one index shared across all runs); see Phase 1 for cold numbers.
+- Repair convergence (Slackline, excluding anchor-conflict runs): greedy 84 runs initially failing ->
+  27 cleared after 1 pass, 21 after 2, 36 to the deterministic fallback; greedy_llm 94 -> 32 / 24 / 38.
+  The fallback share is high and is the main thing Phase 3 should improve.
+
+### Findings worth stating plainly
+
+- On this benchmark the live LLM Selector did **not** raise utility over the keyless heuristic
+  (4.80 vs 5.57); it added ~10.6 s p50 latency and $0.0042/plan.
+- The keyless heuristic also misroutes: it ranks price above distance under a budget, sending an SF
+  museum-lover in `closed_sfmoma` to Palo Alto and Berkeley (utility 0).
+- Utility values are on a 0-10-per-activity scale chosen per scenario; compare systems against each
+  other, not against an absolute.
+
+### Hand-validated scenarios
+
+Slackline's anchor pre-check and the independent checker both agree with the expected outcome on
+10/10. The expectations come from `eval/validate_raw.py` reading the published GTFS text (csv only, no
+shared code with the index): 7 feasible, 3 infeasible (late-night strandings).
+`human_checked` is false for all 10: no person has yet compared them with the printed timetables.

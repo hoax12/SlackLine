@@ -238,3 +238,55 @@ violation is recorded in telemetry. Venue check is the negative form (no
 candidate outside the plan named) because free prose can't be parsed for names.
 Leg counts say "match the published timetables" so "verified" is reserved for
 the plan-level claim.
+
+## Phase 2: evaluation benchmark
+
+**Utility = hand-assigned value per optional activity (0-10, in each scenario file) minus 0.1 per minute of negative slack; 0 if any anchor is broken or an invented venue appears.**
+Alternative: derive value from Selector rankings, or count stops. Rankings
+would make the metric circular; stop counts reward packing. Values were
+committed (1989891) before any scoring code existed. A visit earns its value
+only if it lasts the venue's listed duration and sits inside known hours. An
+unreachable transition counts as 120 min late (stranding must cost something
+bounded so utility stays comparable).
+
+**Independent checker shares data, not logic.**
+Alternative: score with core/auditor.py. An instrument that shares code with
+the system can't catch that system's bugs. eval/checker.py imports nothing
+from slackline (test-enforced); the schedule index object is passed in.
+Its buffers are smaller than Slackline's (2-min boarding, 3-min transfer):
+it checks physical feasibility, not Slackline's comfort margins.
+
+**Where CT/BA serve a corridor, the timetable is authoritative; estimates only elsewhere.**
+Alternative: always allow a Muni/rideshare estimate. Then no plan could ever
+be proven stranded. Violations that depend on an estimate are reported
+separately from proven ones.
+
+**Hard vs soft: food gap is soft in the checker.**
+Alternative: count food_gap as hard. It is a comfort rule Slackline chose,
+not a physical or user-stated constraint; scoring other systems on it would
+grade them by Slackline's own preferences. Hard = anchors, travel (incl.
+stranding/overlap), venue hours, day bounds, budget, invented venues.
+
+**Scenarios split by the checker into feasible vs infeasible-by-construction.**
+Alternative: one violation rate over everything. When the anchors alone are
+infeasible, every honest plan "violates"; the right behaviour is to say so.
+Violation rate and utility are reported on feasible scenarios; infeasible
+ones report detection rate and silent failures (claims success, checker
+proves a violation).
+
+**Hand-validated means raw-GTFS validated, human_checked=false.**
+Alternative: claim "hand-validated against published timetables". The 10
+expectations come from eval/validate_raw.py reading the published GTFS text
+with csv only (no shared code with the index). No person has yet compared
+them with the agencies' printed timetables; the flag says so.
+
+**LLM baseline gets a 12:00 leg table plus last departures, same candidates, temperature 0, schema-constrained output, 3 repeats, disk cache.**
+Alternative: give it the full timetable (too large) or nothing (unfair). The
+table states its departure time and each transit pair's last departure, so
+stranding is avoidable from the prompt alone. The model also returns its own
+feasible/issue verdict so detection can be scored.
+
+**Cost is list price per plan from served model and tokens.**
+Gemini reroutes gemini-2.5-flash to gemini-3.5-flash-lite (response
+modelVersion), so prices key on the served model. Thinking tokens count as
+output. Free-tier calls cost nothing; the report states list price, not spend.

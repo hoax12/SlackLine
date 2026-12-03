@@ -219,7 +219,9 @@ def test_opening_line_tracks_status(index):
     partial = ok.model_copy(update={"data_verification": "partial"})
     bad = ok.model_copy(update={"feasibility": "infeasible"})
     assert "verified plan" in narrator.opening_line(_state(index, ok))
-    assert "verified" not in narrator.opening_line(_state(index, partial)).replace("not fully verified", "")
+    # The word is reserved for verified plans, even in negation, so the model
+    # check can be strict without false positives on faithful paraphrase.
+    assert "verified" not in narrator.opening_line(_state(index, partial)).lower()
     assert "does not work" in narrator.opening_line(_state(index, bad))
     for status in (ok, partial, bad):
         text = "".join(narrator.template_narrate(_state(index, status)))

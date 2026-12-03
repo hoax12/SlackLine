@@ -67,7 +67,7 @@ def opening_line(state: PlanState) -> str:
         )
     return (
         f"Here is your plan for {date}. Every check passed, but some legs or "
-        f"venue hours are estimated, so it is not fully verified."
+        f"venue hours are estimates rather than published data."
     )
 
 

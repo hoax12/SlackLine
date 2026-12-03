@@ -114,6 +114,11 @@ def run_slackline(sc, request, index, provider, checker) -> dict:
         "anchor_conflict": any(f.get("options") for f in state["findings"]),
         "telemetry": tel,
         "narration_attempted": provider is not None,
+        # Live stages that silently fell back (quota, network): these runs are
+        # not really greedy_llm and are counted in the report.
+        "selector_fallback": provider is not None and bool(state["selector"] and state["selector"]["heuristic"]),
+        "narrator_fallback": provider is not None and not tel.get("narration_violations") and not any(
+            s["stage"] == "narrator" and s["tokens_out"] for s in tel["stages"]),
         "narration_violations": tel.get("narration_violations", []),
         "error": None,
     }
@@ -196,9 +201,12 @@ def summarize(runs: list[dict], facts: dict[str, dict]) -> dict:
     tels = [r["telemetry"] for r in ok if r.get("telemetry") and not r.get("anchor_conflict")]
     if tels:
         out["repair_convergence"] = batch_record(tels)["repair_convergence"]
-    narr = [r for r in ok if r.get("narration_attempted")]
+    narr = [r for r in ok if r.get("narration_attempted") and not r.get("narrator_fallback")]
     if narr:
         out["narration_consistent"] = pct(sum(not r["narration_violations"] for r in narr), len(narr))
+    if any(r.get("narration_attempted") for r in ok):
+        out["selector_fallbacks"] = sum(bool(r.get("selector_fallback")) for r in ok)
+        out["narrator_fallbacks"] = sum(bool(r.get("narrator_fallback")) for r in ok)
     llm_runs = [r for r in ok if "invalid_output" in r]
     if llm_runs:
         out["invalid_output"] = sum(bool(r["invalid_output"]) for r in llm_runs)
@@ -247,7 +255,9 @@ def write_report(path, args_line, sha, scenarios, systems, summaries, facts, run
         ("silent failures (count)", "silent_failures", ""),
         ("latency p50 ms", "latency_p50_ms", ""), ("latency p95 ms", "latency_p95_ms", ""),
         ("tokens per plan (mean)", "tokens_mean", ""), ("cost per plan USD (list price)", "cost_mean_usd", ""),
-        ("narration consistency", "narration_consistent", "%"), ("invalid LLM output (count)", "invalid_output", ""),
+        ("narration consistency (model narration shown / attempted)", "narration_consistent", "%"),
+        ("live Selector fell back to heuristic (runs)", "selector_fallbacks", ""),
+        ("live Narrator fell back to template (runs)", "narrator_fallbacks", ""), ("invalid LLM output (count)", "invalid_output", ""),
     ]
     for label, k, unit in keys:
         lines.append(f"| {label} | " + " | ".join(fmt(summaries[s].get(k), unit) for s in systems) + " |")

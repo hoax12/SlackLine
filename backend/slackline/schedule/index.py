@@ -427,6 +427,28 @@ class ScheduleIndex:
         """Earliest-arriving journey (direct or one transfer) departing at or
         after ``after_min``. Deterministic: final arrival, then fewer rides,
         then departure time, then trip ids."""
+        key = (
+            "next_journey",
+            tuple(sorted((s.agency, s.stop_id) for s in from_stops)),
+            tuple(sorted((s.agency, s.stop_id) for s in to_stops)),
+            service_date,
+            after_min,
+            transfer_buffer_min,
+        )
+        if key not in self._pair_cache:
+            self._pair_cache[key] = self._next_journey(
+                from_stops, to_stops, service_date, after_min, transfer_buffer_min
+            )
+        return self._pair_cache[key]
+
+    def _next_journey(
+        self,
+        from_stops: list[Stop],
+        to_stops: list[Stop],
+        service_date: str,
+        after_min: int,
+        transfer_buffer_min: int,
+    ) -> Optional[tuple[Departure, ...]]:
         candidates: list[tuple[Departure, ...]] = []
         direct = self.next_departure(from_stops, to_stops, service_date, after_min)
         if direct is not None:

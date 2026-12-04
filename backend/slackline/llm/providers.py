@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
 
@@ -73,6 +74,10 @@ class ModelProvider:
         # configured name is not evidence of what ran.
         self.last_model: Optional[str] = None
         self.fallback_engaged = False
+        # One entry per HTTP attempt: provider, op, status ("ok", an HTTP
+        # code, or an exception name) and wall ms. Lets the benchmark split
+        # latency into model time vs time lost to 429s and failed attempts.
+        self.call_log: list[dict] = []
 
     # -- public interface ---------------------------------------------------
 
@@ -82,14 +87,14 @@ class ModelProvider:
         errors: list[str] = []
         if self._gemini_key:
             try:
-                return self._gemini_json(prompt)
+                return self._attempt("gemini", "json", lambda: self._gemini_json(prompt))
             except Exception as exc:
                 errors.append(f"gemini: {type(exc).__name__}")
         if self._groq_key:
             try:
                 if self._gemini_key:
                     self.fallback_engaged = True
-                return self._groq_json(prompt)
+                return self._attempt("groq", "json", lambda: self._groq_json(prompt))
             except Exception as exc:
                 errors.append(f"groq: {type(exc).__name__}")
         raise RuntimeError("no model provider succeeded: " + "; ".join(errors))
@@ -98,17 +103,47 @@ class ModelProvider:
         """Prose deltas. Gemini streaming first, Groq streaming on failure.
         ``last_usage`` is set once the stream finishes."""
         if self._gemini_key:
+            t0 = time.perf_counter()
             try:
                 yield from self._gemini_stream(prompt)
+                self._record("gemini", "stream", t0, None)
                 return
-            except Exception:
-                pass
+            except Exception as exc:
+                self._record("gemini", "stream", t0, exc)
         if self._groq_key:
             if self._gemini_key:
                 self.fallback_engaged = True
-            yield from self._groq_stream(prompt)
+            t0 = time.perf_counter()
+            try:
+                yield from self._groq_stream(prompt)
+            except Exception as exc:
+                self._record("groq", "stream", t0, exc)
+                raise
+            self._record("groq", "stream", t0, None)
             return
         raise RuntimeError("no model provider configured")
+
+    def _attempt(self, provider: str, op: str, fn):
+        t0 = time.perf_counter()
+        try:
+            out = fn()
+        except Exception as exc:
+            self._record(provider, op, t0, exc)
+            raise
+        self._record(provider, op, t0, None)
+        return out
+
+    def _record(self, provider: str, op: str, t0: float, exc) -> None:
+        if exc is None:
+            status = "ok"
+        elif isinstance(exc, httpx.HTTPStatusError):
+            status = str(exc.response.status_code)
+        else:
+            status = type(exc).__name__
+        self.call_log.append({
+            "provider": provider, "op": op, "status": status,
+            "ms": round((time.perf_counter() - t0) * 1000, 1),
+        })
 
     def complete_structured(
         self, prompt: str, gemini_schema: dict, temperature: float = 0.0
@@ -119,57 +154,64 @@ class ModelProvider:
         errors: list[str] = []
         if self._gemini_key:
             try:
-                url = f"{GEMINI_URL}/{self._gemini_model}:generateContent"
-                body = {
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "responseMimeType": "application/json",
-                        "responseSchema": gemini_schema,
-                        "temperature": temperature,
-                    },
-                }
-                resp = httpx.post(
-                    url, headers={"x-goog-api-key": self._gemini_key},
-                    json=body, timeout=max(self._timeout, 120.0),
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                text = data["candidates"][0]["content"]["parts"][0]["text"]
-                tokens_in, tokens_out = _gemini_usage(data.get("usageMetadata", {}))
-                self.last_usage = Usage(tokens_in, tokens_out)
-                self.last_model = data.get("modelVersion") or self._gemini_model
-                return JsonResult(json.loads(text), self.last_model, "gemini",
-                                  tokens_in, tokens_out)
+                return self._attempt("gemini", "structured",
+                                     lambda: self._gemini_structured(prompt, gemini_schema, temperature))
             except Exception as exc:
                 errors.append(f"gemini: {type(exc).__name__}")
         if self._groq_key:
             try:
                 if self._gemini_key:
                     self.fallback_engaged = True
-                body = {
-                    "model": self._groq_model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "response_format": {"type": "json_object"},
-                    "temperature": temperature,
-                }
-                resp = httpx.post(
-                    GROQ_URL, headers={"Authorization": f"Bearer {self._groq_key}"},
-                    json=body, timeout=max(self._timeout, 120.0),
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                usage = data.get("usage", {})
-                tokens_in = int(usage.get("prompt_tokens", 0))
-                tokens_out = int(usage.get("completion_tokens", 0))
-                self.last_usage = Usage(tokens_in, tokens_out)
-                self.last_model = data.get("model") or self._groq_model
-                return JsonResult(
-                    json.loads(data["choices"][0]["message"]["content"]),
-                    self.last_model, "groq", tokens_in, tokens_out,
-                )
+                return self._attempt("groq", "structured",
+                                     lambda: self._groq_structured(prompt, temperature))
             except Exception as exc:
                 errors.append(f"groq: {type(exc).__name__}")
         raise RuntimeError("no model provider succeeded: " + "; ".join(errors))
+
+    def _gemini_structured(self, prompt: str, gemini_schema: dict, temperature: float) -> JsonResult:
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseSchema": gemini_schema,
+                "temperature": temperature,
+            },
+        }
+        resp = httpx.post(
+            f"{GEMINI_URL}/{self._gemini_model}:generateContent",
+            headers={"x-goog-api-key": self._gemini_key},
+            json=body, timeout=max(self._timeout, 120.0),
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        tokens_in, tokens_out = _gemini_usage(data.get("usageMetadata", {}))
+        self.last_usage = Usage(tokens_in, tokens_out)
+        self.last_model = data.get("modelVersion") or self._gemini_model
+        return JsonResult(json.loads(text), self.last_model, "gemini", tokens_in, tokens_out)
+
+    def _groq_structured(self, prompt: str, temperature: float) -> JsonResult:
+        body = {
+            "model": self._groq_model,
+            "messages": [{"role": "user", "content": prompt}],
+            "response_format": {"type": "json_object"},
+            "temperature": temperature,
+        }
+        resp = httpx.post(
+            GROQ_URL, headers={"Authorization": f"Bearer {self._groq_key}"},
+            json=body, timeout=max(self._timeout, 120.0),
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        usage = data.get("usage", {})
+        tokens_in = int(usage.get("prompt_tokens", 0))
+        tokens_out = int(usage.get("completion_tokens", 0))
+        self.last_usage = Usage(tokens_in, tokens_out)
+        self.last_model = data.get("model") or self._groq_model
+        return JsonResult(
+            json.loads(data["choices"][0]["message"]["content"]),
+            self.last_model, "groq", tokens_in, tokens_out,
+        )
 
     # -- Gemini ---------------------------------------------------------------
 

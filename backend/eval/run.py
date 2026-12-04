@@ -31,6 +31,7 @@ import time
 from typing import Optional
 
 from eval import baseline_llm
+from eval.stats import paired_bootstrap
 from eval.checker import Checker, candidates_table, stops_from_itinerary
 from slackline.core import precheck
 from slackline.core.state import OpenWindow, PlanRequest
@@ -47,6 +48,12 @@ SETS = {
 
 # USD per 1M tokens (input, output), standard paid tier, retrieved 2026-12-03.
 # Free-tier calls are not billed; this is list price per plan, not spend.
+DISPLAY = {
+    "greedy": "Slackline keyless (heuristic Selector, template Narrator)",
+    "greedy_llm": "Slackline live LLM (Gemini primary, Groq fallback)",
+    "llm": "LLM-only baseline (Gemini primary, Groq fallback)",
+}
+
 PRICES = {
     "gemini-3.5-flash-lite": (0.30, 2.50, "https://ai.google.dev/gemini-api/docs/pricing"),
     "gemini-2.5-flash": (0.30, 2.50, "https://ai.google.dev/gemini-api/docs/pricing"),
@@ -90,7 +97,19 @@ def cost_usd(tokens_in: int, tokens_out: int, model: Optional[str]) -> Optional[
     return (tokens_in * price[0] + tokens_out * price[1]) / 1e6
 
 
+def _wait_split(calls: list[dict], backoff_ms: float = 0.0) -> dict:
+    """Time lost to rate limiting (HTTP 429 attempts + backoff sleeps) vs
+    other failed attempts, from the provider's per-attempt call log."""
+    return {
+        "calls": calls,
+        "rate_limit_ms": sum(c["ms"] for c in calls if c["status"] == "429") + backoff_ms,
+        "rate_limit_hits": sum(c["status"] == "429" for c in calls),
+        "failed_other_ms": sum(c["ms"] for c in calls if c["status"] not in ("ok", "429")),
+    }
+
+
 def run_slackline(sc, request, index, provider, checker) -> dict:
+    log_start = len(provider.call_log) if provider is not None else 0
     t0 = time.perf_counter()
     done = list(Pipeline(
         index=index, provider=provider, telemetry_dir=os.path.join(BACKEND, "var", "eval", "telemetry"),
@@ -120,6 +139,7 @@ def run_slackline(sc, request, index, provider, checker) -> dict:
         "narrator_fallback": provider is not None and not tel.get("narration_violations") and not any(
             s["stage"] == "narrator" and s["tokens_out"] for s in tel["stages"]),
         "narration_violations": tel.get("narration_violations", []),
+        **_wait_split(provider.call_log[log_start:] if provider is not None else []),
         "error": None,
     }
 
@@ -138,6 +158,7 @@ def run_llm(sc, request, index, provider, checker, repeat) -> dict:
         "verdict": verdict, "status": None,
         "claims_ok": rec.get("feasible_claim") is not False,
         "invalid_output": rec.get("error"), "cached": rec.get("cached"),
+        **_wait_split(rec.get("calls", []), rec.get("backoff_ms", 0.0)),
         "error": None,
     }
 
@@ -186,6 +207,9 @@ def summarize(runs: list[dict], facts: dict[str, dict]) -> dict:
         "utility_mean_feasible": round(sum(r["verdict"]["utility"] for r in feas) / len(feas), 2) if feas else None,
         "detected_infeasible": pct(sum(not r["claims_ok"] for r in infeas), len(infeas)),
         "silent_failures": sum(r["claims_ok"] and r["verdict"]["hard_violation"] for r in ok),
+        "n_scenarios": len({r["scenario"] for r in ok}),
+        "n_feasible_scenarios": len({r["scenario"] for r in feas}),
+        "n_infeasible_scenarios": len({r["scenario"] for r in infeas}),
         "latency_p50_ms": round(percentile(lat, 50), 1) if lat else None,
         "latency_p95_ms": round(percentile(lat, 95), 1) if lat else None,
         "tokens_mean": round(sum(r["tokens_in"] + r["tokens_out"] for r in ok) / len(ok), 1) if ok else None,
@@ -198,6 +222,19 @@ def summarize(runs: list[dict], facts: dict[str, dict]) -> dict:
         for v in r["verdict"]["violations"]:
             if not v["estimate_dependent"]:
                 out["violation_types"][v["type"]] = out["violation_types"].get(v["type"], 0) + 1
+    if any("rate_limit_ms" in r for r in ok) and any(r.get("calls") for r in ok):
+        rl = [r.get("rate_limit_ms", 0.0) for r in ok]
+        net = [r["latency_ms"] - r.get("rate_limit_ms", 0.0) for r in ok]
+        out["rate_limit_wait_p50_ms"] = round(percentile(rl, 50), 1)
+        out["latency_p50_excl_rate_limit_ms"] = round(percentile(net, 50), 1)
+        out["rate_limit_share_of_total_time"] = round(100.0 * sum(rl) / sum(lat), 1) if sum(lat) else None
+        out["runs_with_429"] = sum(r.get("rate_limit_hits", 0) > 0 for r in ok)
+        out["http_429_attempts"] = sum(r.get("rate_limit_hits", 0) for r in ok)
+        out["failed_other_attempts"] = sum(
+            1 for r in ok for c in r.get("calls", []) if c["status"] not in ("ok", "429"))
+        out["failed_other_ms_total"] = round(sum(r.get("failed_other_ms", 0.0) for r in ok), 1)
+        out["failed_other_statuses"] = sorted({c["status"] for r in ok for c in r.get("calls", [])
+                                               if c["status"] not in ("ok", "429")})
     tels = [r["telemetry"] for r in ok if r.get("telemetry") and not r.get("anchor_conflict")]
     if tels:
         out["repair_convergence"] = batch_record(tels)["repair_convergence"]
@@ -214,74 +251,136 @@ def summarize(runs: list[dict], facts: dict[str, dict]) -> dict:
     return out
 
 
+def bootstrap(runs, facts, systems) -> tuple[dict, dict, list]:
+    """Paired bootstrap over feasible scenarios: per-scenario mean utility
+    and per-scenario violation share (mean over that scenario's repeats)."""
+    feasible = sorted(k for k, f in facts.items() if f["anchors_feasible_checker"])
+    util, viol = {}, {}
+    for s in systems:
+        util[s], viol[s] = {}, {}
+        for sid in feasible:
+            rs = [r for r in runs if r["system"] == s and r["scenario"] == sid and r["error"] is None]
+            if rs:
+                util[s][sid] = sum(r["verdict"]["utility"] for r in rs) / len(rs)
+                viol[s][sid] = sum(r["verdict"]["hard_violation"] for r in rs) / len(rs)
+    pairs = [(a, b) for i, a in enumerate(systems) for b in systems[i + 1:]]
+    return paired_bootstrap(util, pairs), paired_bootstrap(viol, pairs), pairs
+
+
 def write_report(path, args_line, sha, scenarios, systems, summaries, facts, runs) -> None:
     today = dt.date.today().isoformat()
+    n_sc = len(facts)
+    n_feas = sum(f["anchors_feasible_checker"] for f in facts.values())
+    reps = sorted({r["repeat"] for r in runs})
+    rep_n = len(reps)
+    name = lambda s: DISPLAY.get(s, s)
+    D_ALL = f"{n_sc} scenarios x {rep_n} repeats = {n_sc * rep_n} runs"
+    D_FEAS = f"{n_feas} feasible scenarios x {rep_n} = {n_feas * rep_n} runs"
+    D_INF = f"{n_sc - n_feas} infeasible scenarios x {rep_n} = {(n_sc - n_feas) * rep_n} runs"
     lines = [
         "# Slackline benchmark report", "",
         f"- Command (from `backend/`): `{args_line}`",
         f"- Date: {today}", f"- Git SHA: {sha}",
-        f"- Scenarios: {len(scenarios)} ({args_set(scenarios)}), repeats per system: see runs",
+        f"- Scenarios: {n_sc} dev ({args_set(scenarios)}); {rep_n} repeats per system; "
+        f"{n_sc * rep_n} runs per system",
         "- Candidates: bundled fixture venues (+ per-scenario overrides) for every system",
         "- Checker: eval/checker.py (independent; imports nothing from slackline)",
         "",
+        "Denominators. Every scenario runs once per repeat for every system, so per system:",
+        f"- all runs: {D_ALL}",
+        f"- feasible runs: {D_FEAS} (the independent checker finds the anchors alone feasible)",
+        f"- infeasible runs: {D_INF} (anchors alone already violate a hard constraint)",
+        "Violation rate and utility use feasible runs only, because on an infeasible scenario every plan "
+        "that keeps the anchors violates by construction; infeasible runs are scored on detection instead.",
+        "",
         "Definitions (fixed before scoring, see eval/checker.py):",
-        "- *feasible scenario*: the independent checker finds the anchors alone feasible "
-        f"({sum(f['anchors_feasible_checker'] for f in facts.values())} of {len(facts)}). "
-        "Violation rate and utility are computed on these only.",
-        "- *violation rate*: runs with at least one proven hard-constraint violation "
-        "(timetable/hours/anchor/budget/day bounds); estimate-dependent ones are listed separately.",
-        "- *detected infeasible*: on infeasible scenarios, the share of runs where the system "
-        "said so (Slackline status infeasible; LLM `feasible=false`).",
+        "- *violation rate*: share of runs with at least one proven hard-constraint violation "
+        "(timetable/hours/anchor/budget/day bounds/invented venue); estimate-dependent ones listed separately.",
+        "- *detected infeasible*: share of infeasible runs where the system said so "
+        "(Slackline status infeasible; LLM `feasible=false`).",
         "- *silent failure*: the system claims success but the checker proves a violation.",
         "- *optimality gap*: n/a until Phase 3 (CP-SAT).", "",
-        "## Headline", "",
-        "| system | runs | violation rate (feasible) | utility mean (feasible) | optimality gap |",
-        "|---|---|---|---|---|",
+        "Systems:",
+    ] + [f"- `{s}` = {name(s)}" for s in systems] + ["", "## Headline", ""]
+    (u_sys, u_diff), (v_sys, v_diff), pairs = bootstrap(runs, facts, systems)
+    lines += [
+        f"95% CIs: paired bootstrap over the {n_feas} feasible scenarios (resampling unit = scenario, "
+        "10,000 draws, seed 0, percentile interval). Point values are means of per-scenario means, "
+        "which equal the run-level means because every scenario has the same number of repeats.", "",
+        f"| system | violation rate ({D_FEAS}) | 95% CI | utility mean ({D_FEAS}) | 95% CI | optimality gap |",
+        "|---|---|---|---|---|---|",
     ]
     for s in systems:
         m = summaries[s]
-        lines.append(f"| {s} | {m['runs']} | {fmt(m['violation_rate_feasible'], '%')} | "
-                     f"{fmt(m['utility_mean_feasible'])} | n/a (Phase 3) |")
-    lines += ["", "## All metrics", "",
-              "| metric | " + " | ".join(systems) + " |", "|---|" + "---|" * len(systems)]
+        v, u = v_sys[s], u_sys[s]
+        lines.append(
+            f"| {name(s)} | {fmt(m['violation_rate_feasible'], '%')} | [{100 * v[1]:.1f}%, {100 * v[2]:.1f}%] | "
+            f"{fmt(m['utility_mean_feasible'])} | [{u[1]:.2f}, {u[2]:.2f}] | n/a (Phase 3) |")
+    lines += ["", "Paired differences (row system minus column system), 95% CI:", "",
+              "| pair | utility difference | 95% CI | violation-rate difference | 95% CI |",
+              "|---|---|---|---|---|"]
+    for a, b in pairs:
+        ud, vd = u_diff[(a, b)], v_diff[(a, b)]
+        lines.append(f"| `{a}` - `{b}` | {ud[0]:+.2f} | [{ud[1]:+.2f}, {ud[2]:+.2f}] | "
+                     f"{100 * vd[0]:+.1f} pp | [{100 * vd[1]:+.1f}, {100 * vd[2]:+.1f}] pp |")
+    lines += ["", "A bootstrap interval collapses to [0, 0] when a system has zero violations on every "
+              f"scenario; for that case the rule-of-three one-sided 95% upper bound over {n_feas} "
+              f"scenarios is {min(100.0, 300 / n_feas):.1f}%.", ""]
+    lines += ["## All metrics", "",
+              "| metric | denominator | " + " | ".join(f"`{s}`" for s in systems) + " |",
+              "|---|---|" + "---|" * len(systems)]
     keys = [
-        ("errors (harness/provider)", "errors", ""), ("runs on feasible scenarios", "feasible_runs", ""),
-        ("runs on infeasible scenarios", "infeasible_runs", ""),
-        ("hard-constraint violation rate (feasible)", "violation_rate_feasible", "%"),
-        ("estimate-dependent violation rate (feasible)", "estimate_violation_rate_feasible", "%"),
-        ("anchor preservation (all)", "anchor_preservation", "%"),
-        ("utility mean (feasible)", "utility_mean_feasible", ""),
-        ("detected infeasible", "detected_infeasible", "%"),
-        ("silent failures (count)", "silent_failures", ""),
-        ("latency p50 ms", "latency_p50_ms", ""), ("latency p95 ms", "latency_p95_ms", ""),
-        ("tokens per plan (mean)", "tokens_mean", ""), ("cost per plan USD (list price)", "cost_mean_usd", ""),
-        ("narration consistency (model narration shown / attempted)", "narration_consistent", "%"),
-        ("live Selector fell back to heuristic (runs)", "selector_fallbacks", ""),
-        ("live Narrator fell back to template (runs)", "narrator_fallbacks", ""), ("invalid LLM output (count)", "invalid_output", ""),
+        ("errors (harness/provider)", "errors", "", D_ALL),
+        ("hard-constraint violation rate", "violation_rate_feasible", "%", D_FEAS),
+        ("estimate-dependent violation rate", "estimate_violation_rate_feasible", "%", D_FEAS),
+        ("anchor preservation", "anchor_preservation", "%", D_ALL),
+        ("utility mean", "utility_mean_feasible", "", D_FEAS),
+        ("detected infeasible", "detected_infeasible", "%", D_INF),
+        ("silent failures (count)", "silent_failures", "", D_ALL),
+        ("latency p50 ms", "latency_p50_ms", "", D_ALL), ("latency p95 ms", "latency_p95_ms", "", D_ALL),
+        ("rate-limit wait p50 ms (429 attempts + backoff)", "rate_limit_wait_p50_ms", "", D_ALL),
+        ("latency p50 ms excluding rate-limit wait", "latency_p50_excl_rate_limit_ms", "", D_ALL),
+        ("rate-limit wait, share of total wall time", "rate_limit_share_of_total_time", "%", D_ALL),
+        ("runs with >= 1 HTTP 429", "runs_with_429", "", D_ALL),
+        ("HTTP 429 attempts", "http_429_attempts", "", D_ALL),
+        ("other failed attempts (count)", "failed_other_attempts", "", D_ALL),
+        ("other failed attempts, total ms", "failed_other_ms_total", "", D_ALL),
+        ("tokens per plan (mean)", "tokens_mean", "", D_ALL),
+        ("cost per plan USD (list price)", "cost_mean_usd", "", D_ALL),
+        ("narration consistency (model narration shown / attempted)", "narration_consistent", "%",
+         "runs where model narration returned text"),
+        ("live Selector fell back to heuristic (runs)", "selector_fallbacks", "", D_ALL),
+        ("live Narrator fell back to template (runs)", "narrator_fallbacks", "", D_ALL),
+        ("invalid LLM output (count)", "invalid_output", "", D_ALL),
     ]
-    for label, k, unit in keys:
-        lines.append(f"| {label} | " + " | ".join(fmt(summaries[s].get(k), unit) for s in systems) + " |")
-    lines.append("| served models | " + " | ".join(", ".join(summaries[s]["models"]) or "-" for s in systems) + " |")
-    lines += ["", "Proven violation types on feasible scenarios:", ""]
+    for label, k, unit, denom in keys:
+        lines.append(f"| {label} | {denom} | " + " | ".join(fmt(summaries[s].get(k), unit) for s in systems) + " |")
+    lines.append("| served models | - | " + " | ".join(", ".join(summaries[s]["models"]) or "-" for s in systems) + " |")
+    lines.append("| other failed attempt statuses | - | " + " | ".join(
+        ", ".join(summaries[s].get("failed_other_statuses", [])) or "-" for s in systems) + " |")
+    lines += ["", f"Proven violation types ({D_FEAS}; counts of violations, a run can have several):", ""]
     for s in systems:
-        lines.append(f"- {s}: {summaries[s]['violation_types'] or 'none'}")
+        lines.append(f"- `{s}`: {summaries[s]['violation_types'] or 'none'}")
     for s in systems:
         rc = summaries[s].get("repair_convergence")
         if rc:
-            lines += ["", f"Repair convergence ({s}, excluding anchor-conflict runs): {rc}"]
+            conflict = sum(1 for r in runs if r["system"] == s and r.get("anchor_conflict"))
+            lines += ["", f"Repair convergence (`{s}`; {n_sc * rep_n - conflict} runs = all runs minus "
+                      f"{conflict} anchor-conflict runs that skip repair): {rc}"]
     hv = {k: f for k, f in facts.items() if f["expected"] is not None}
     if hv:
         agree_s = sum(f["anchors_feasible_slackline"] == f["expected"] for f in hv.values())
         agree_c = sum(f["anchors_feasible_checker"] == f["expected"] for f in hv.values())
-        lines += ["", "## Hand-validated scenarios (expected outcome from raw GTFS)", "",
+        lines += ["", f"## Hand-validated scenarios ({len(hv)} scenarios; one verdict each, no repeats)", "",
                   f"Slackline anchor pre-check agrees on {agree_s}/{len(hv)}; independent checker agrees "
                   f"on {agree_c}/{len(hv)}. `human_checked` is false for all: the expectations come from "
                   "the published GTFS text, not yet compared by a person with the printed timetables.", "",
                   "| scenario | expected anchors feasible | Slackline | checker |", "|---|---|---|---|"]
         for k, f in sorted(hv.items()):
             lines.append(f"| {k} | {f['expected']} | {f['anchors_feasible_slackline']} | {f['anchors_feasible_checker']} |")
-    lines += ["", "## Per scenario (mean utility / runs with proven violation)", "",
-              "| scenario | anchors feasible | " + " | ".join(systems) + " |", "|---|---|" + "---|" * len(systems)]
+    lines += ["", f"## Per scenario (mean utility over {rep_n} repeats / runs with proven violation)", "",
+              "| scenario | anchors feasible | " + " | ".join(f"`{s}`" for s in systems) + " |",
+              "|---|---|" + "---|" * len(systems)]
     for sid in sorted(facts):
         cells = []
         for s in systems:

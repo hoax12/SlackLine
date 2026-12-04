@@ -153,16 +153,21 @@ def plan(
 
     rec: dict = {"table_ms": round(table_ms, 1), "prompt_chars": len(prompt), "cached": False}
     last_err: Optional[str] = None
+    log_start = len(getattr(provider, "call_log", []))
+    backoff_ms = 0.0
+    t_calls = time.perf_counter()
     for attempt in range(retries):
-        t1 = time.perf_counter()
         try:
             res = provider.complete_structured(prompt, GEMINI_SCHEMA, temperature=0.0)
         except Exception as exc:  # provider-level failure (quota, network)
             last_err = f"{type(exc).__name__}: {str(exc)[:200]}"
-            time.sleep(min(60, 5 * 2 ** attempt))
+            wait = min(60, 5 * 2 ** attempt)
+            time.sleep(wait)
+            backoff_ms += wait * 1000
             continue
         rec.update(
-            call_ms=round((time.perf_counter() - t1) * 1000, 1),
+            # call_ms spans every attempt, failed ones and backoff included.
+            call_ms=round((time.perf_counter() - t_calls) * 1000, 1),
             model=res.model, provider=res.provider,
             tokens_in=res.tokens_in, tokens_out=res.tokens_out,
         )
@@ -178,6 +183,8 @@ def plan(
     else:
         rec.update(stops=None, error=f"provider failed: {last_err}")
         return rec  # not cached: retry next time
+    rec["calls"] = list(getattr(provider, "call_log", [])[log_start:])
+    rec["backoff_ms"] = backoff_ms
     os.makedirs(CACHE_DIR, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(rec, fh, indent=1)
@@ -189,3 +196,19 @@ def provider_signature(provider) -> list:
         getattr(provider, "_gemini_model", None) if getattr(provider, "_gemini_key", "") else None,
         getattr(provider, "_groq_model", None) if getattr(provider, "_groq_key", "") else None,
     ]
+
+
+if __name__ == "__main__":
+    # Dump the exact baseline prompt for one scenario (offline; no model call):
+    #   python -m eval.baseline_llm persona_a > eval/sample_prompt_persona_a.txt
+    import sys
+
+    from eval.run import candidate_source, load_scenarios
+    from slackline.schedule.index import ScheduleIndex
+
+    sc = load_scenarios("bench", {sys.argv[1]})[0]
+    req = PlanRequest.model_validate(sc["request"])
+    cands, _ = candidate_source(sc)(req)
+    db = os.path.join(os.path.dirname(CACHE_DIR), "..", "data", "schedule_index.sqlite")
+    idx = ScheduleIndex(os.path.normpath(db))
+    sys.stdout.write(build_prompt(req, cands, leg_table(req, cands, idx)))

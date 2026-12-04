@@ -84,6 +84,7 @@ class ModelProvider:
     def complete_json(self, prompt: str) -> JsonResult:
         """Structured output. Gemini first, Groq on any failure. Raises only
         when every configured provider failed."""
+        self._reset_usage()
         errors: list[str] = []
         if self._gemini_key:
             try:
@@ -102,6 +103,7 @@ class ModelProvider:
     def stream_text(self, prompt: str) -> Iterator[str]:
         """Prose deltas. Gemini streaming first, Groq streaming on failure.
         ``last_usage`` is set once the stream finishes."""
+        self._reset_usage()
         if self._gemini_key:
             t0 = time.perf_counter()
             try:
@@ -122,6 +124,11 @@ class ModelProvider:
             self._record("groq", "stream", t0, None)
             return
         raise RuntimeError("no model provider configured")
+
+    def _reset_usage(self) -> None:
+        """A failed call must not inherit the previous call's tokens/model."""
+        self.last_usage = None
+        self.last_model = None
 
     def _attempt(self, provider: str, op: str, fn):
         t0 = time.perf_counter()
@@ -151,6 +158,7 @@ class ModelProvider:
         """Schema-constrained JSON at a fixed temperature, payload returned
         raw (the caller validates it). Gemini first, Groq on failure. Used by
         the evaluation baseline, not by the product pipeline."""
+        self._reset_usage()
         errors: list[str] = []
         if self._gemini_key:
             try:
@@ -223,7 +231,7 @@ class ModelProvider:
                 "responseMimeType": "application/json",
                 # Ranking with one-line reasons needs no deliberation; the
                 # default thinking budget costs 10+ seconds on 2.5 models.
-                "thinkingConfig": {"thinkingBudget": 0},
+                "thinkingConfig": _no_thinking(self._gemini_model),
             },
         }
         resp = httpx.post(
@@ -250,7 +258,7 @@ class ModelProvider:
         url = f"{GEMINI_URL}/{self._gemini_model}:streamGenerateContent?alt=sse"
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"thinkingConfig": {"thinkingBudget": 0}},
+            "generationConfig": {"thinkingConfig": _no_thinking(self._gemini_model)},
         }
         tokens_in = tokens_out = 0
         with httpx.stream(
@@ -341,6 +349,14 @@ class ModelProvider:
                     if text:
                         yield text
         self.last_usage = Usage(tokens_in, tokens_out)
+
+
+def _no_thinking(model: str) -> dict:
+    """Minimal thinking. Gemini 3.x rejects thinkingBudget (HTTP 400) and
+    takes thinkingLevel; 2.x takes thinkingBudget=0."""
+    if model.startswith("gemini-3"):
+        return {"thinkingLevel": "minimal"}
+    return {"thinkingBudget": 0}
 
 
 def _gemini_usage(usage: dict) -> tuple[int, int]:

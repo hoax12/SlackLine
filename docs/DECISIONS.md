@@ -290,3 +290,13 @@ feasible/issue verdict so detection can be scored.
 Gemini reroutes gemini-2.5-flash to gemini-3.5-flash-lite (response
 modelVersion), so prices key on the served model. Thinking tokens count as
 output. Free-tier calls cost nothing; the report states list price, not spend.
+
+**Gemini thinking is disabled per model family: thinkingLevel "minimal" on 3.x, thinkingBudget 0 on 2.x.**
+Alternative: send no thinkingConfig (default thinking adds seconds per call) or
+one setting for all models. gemini-3.5-flash-lite requested by name returns HTTP
+400 for thinkingBudget; the 2.5-flash alias accepted it, which hid the bug.
+
+**Provider usage and served model reset at the start of every call.**
+Alternative: let callers clear them. A failed narration inherited the previous
+call's tokens and model, so template fallbacks were counted as model narration
+and billed; one reset in the provider fixes every caller.

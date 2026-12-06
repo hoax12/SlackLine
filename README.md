@@ -1,28 +1,55 @@
-# Slackline
+# SlackLine
 
-A day planner for the SF Bay Area whose product is not the itinerary but
-**the proof that the itinerary works**.
+**Constraint-aware AI day planning | Deterministic scheduling · GTFS verification · Bounded repair**
 
-Two model stages (Selector, Narrator) and four deterministic services
-(Scout sources, Scheduler, Navigator, Auditor) run over one shared typed
-state contract with a bounded repair loop. Only the two model stages touch
-a model, and they are only allowed to rank with reasons and to describe.
-All time arithmetic — scheduling, travel legs, feasibility — is
-deterministic code, so the audit is trustworthy and cheap.
+SlackLine is a full-stack AI planning system for the San Francisco Bay Area that treats itinerary feasibility as an engineering problem rather than an LLM generation problem. Models rank activities and explain results; deterministic services schedule activities, resolve transit legs and independently audit constraints.
 
-The demo moment: the system catches that a 7pm meetup in Palo Alto strands
-you after the last northbound Caltrain, fixes it, and re-verifies —
-visibly, in the event stream.
+**Stack:** Python · FastAPI · SQLite · GTFS · Gemini · Groq · React · TypeScript · Vite · Server-Sent Events · pytest
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User request] --> S[Scout: candidate data]
+    S --> L[Selector: model or heuristic]
+    L --> P[Scheduler: deterministic]
+    P --> N[Navigator: GTFS timetable]
+    N --> A[Auditor: constraints]
+    A --> R[Narrator: checked summary]
+    A -->|Bounded repair| P
+    A -->|Invalid activity choice| L
+    DB[(SQLite GTFS index)] --> N
 ```
-request ──> Scout ──> Selector ──> Scheduler ──> Navigator ──> Auditor ──> Narrator
-            (data)    (model,      (determin.)   (determin.,   (determin.,  (model,
-                       ranks only)               GTFS index)   6 checks)    describes only)
-                          ▲                                        │
-                          └───── bounded repair loop (≤2) ─────────┘
-                                 typed constraints, no English
-                                 floor: degrade to anchors
-```
+
+The six stages share a typed state contract. Only Selector and Narrator use models. Scheduling, travel arithmetic and feasibility remain deterministic, with a maximum of two repair iterations and a deterministic fallback. Stage progress is streamed through SSE.
+
+## Benchmark results
+
+The December 3, 2026 evaluation used 40 development scenarios, three repeats per system (360 total runs), and a separate checker that does not import SlackLine's scheduling or auditing logic.
+
+| Metric | Keyless planner | Hybrid LLM planner | LLM-only baseline |
+|---|---:|---:|---:|
+| Proven hard-constraint violations on feasible scenarios | **0/105** | **0/105** | 27/105 (25.7%) |
+| Infeasible scenarios detected | 15/15 | 15/15 | 3/15 |
+| Silent failures across 120 runs | 0 | 0 | 39 |
+| End-to-end latency p50 | 89 ms | 10.66 s | 1.86 s |
+| Mean tokens per plan | 0 | 3,771 | 17,614 |
+| Mean scenario utility | 5.57 | 4.80 | 4.72 |
+
+The hybrid planner used provider fallback on some runs. The keyless planner achieved higher measured utility than the hybrid planner in this development set; model usage is not automatically beneficial. The ten-scenario holdout had not been run, and estimate-dependent violations are reported separately.
+
+### Timetable performance optimization
+
+Replaced repeated SQLite joins with memoized agency/date timetable indexes, station-based transfers and reusable ride lookups. In three offline scenarios with five repeats per mode:
+
+| Metric | Before | After |
+|---|---:|---:|
+| Cold p50 across personas | 18.84–28.14 s | **1.70–2.48 s** |
+| Warm p50 across personas | 360–585 ms | **184–236 ms** |
+
+The index optimization alone preserved all six golden outputs byte-for-byte; subsequent correctness changes intentionally changed some outputs and added work. These are local measurements, not hosted service guarantees.
+
+[Full results, methodology and limitations](docs/RESULTS.md) · [Engineering decisions](docs/DECISIONS.md) · [Usage guide](HOW_TO_USE.md)
 
 ## What makes it different
 
@@ -32,10 +59,10 @@ request ──> Scout ──> Selector ──> Scheduler ──> Navigator ─�
   binding constraint named ("last CT departure 23:57", "venue closes 17:00").
 * **Every transit leg is either `verified` against the real published GTFS
   schedule or `estimated` — never conflated.** The UI badges both, plus the
-  age of the schedule feed and the events dataset.
+  age of the schedule feed and the events dataset. Feasibility and data verification are separate statuses.
 * **When the audit fails, a bounded repair loop runs** (two iterations,
   Scheduler-only for temporal findings, Selector re-invoked only when a
-  choice is invalidated), with a deterministic degrade-to-anchors floor.
+  choice is invalidated), with a deterministic fallback to anchors plus meals or anchors alone.
   Findings accumulate across iterations and are never overwritten.
 
 ## Running locally with zero keys
@@ -86,7 +113,7 @@ the Selector degrades to a deterministic heuristic ranking flagged
 still runs end to end and transit legs are still **verified** — the
 schedule index needs no key.
 
-### Keys (all free, none need a card)
+### Optional provider keys
 
 Copy `backend/.env` from your own values (never committed):
 `TRANSIT_511_API_KEY` (511.org, build-time only), `GEMINI_API_KEY`
@@ -109,21 +136,9 @@ schedules on 2026-08-08 and frozen as test assertions:
 Holiday exceptions are tested too: Labor Day 2026-09-07 (a Monday) runs
 Caltrain's weekend schedule via `calendar_dates`.
 
-## Measured numbers (local, 2026-08-08)
+## Operational behavior
 
-* Offline plan, warm process: **~250 ms** end to end (p50 of batch runs);
-  cold first plan pays ~10 s of first-touch SQL against the full index.
-* Live plan with keys (Gemini 2.5 Flash, thinking disabled): Scout ~3 s,
-  Selector ~6.6 s (≈2.6k tokens in / 1.3k out), Scheduler warm ~50 ms per
-  repair iteration, Narrator ~1.7 s streaming.
-* Repair convergence (offline batch): persona A clears after 2 passes;
-  persona B exercises the deterministic degrade-to-anchors floor.
-* Provider fallback verified live: invalid Gemini key → Groq
-  (`llama-3.3-70b-versatile`) answered, `fallback_engaged=True`.
-* Rate limiting verified: 20 requests pass per minute per client, then 429.
-
-Telemetry records land in `backend/var/telemetry/` on every run; batch
-records in `backend/var/batch/`.
+The keyless pipeline uses fixture venues, heuristic ranking and template narration. Provider fallback, request rate limiting, telemetry and batch recording are implemented. See [the results report](docs/RESULTS.md) for dated measurements, and [engineering decisions](docs/DECISIONS.md) for the latest repair, narration and feasibility behavior.
 
 ## Repository layout
 
@@ -156,6 +171,4 @@ docs/DECISIONS.md  every non-obvious choice, three lines each
   are direct or one same-agency transfer.
 * Weather is a context string for the prompts, never a feasibility input.
 * v1 plans exactly one day.
-* The first request after a cold start pays the first-touch schedule-index
-  scan (~10 s on the full CT+BA index); the warmup endpoint hides most of
-  it and the number is reported, not hidden.
+* Cold starts still pay first-touch timetable construction costs. See the December benchmark above; warm measurements are not representative of cold requests.
